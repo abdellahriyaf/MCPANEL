@@ -1,0 +1,71 @@
+# mcpanel handoff (the only current one)
+
+Last updated: 2026-12-30. Every AI agent follows this file. Where `docs/REVIEW-TASKS.md` disagrees, this file wins.
+
+## How we work
+- Owner (a beginner) sees, tests, reviews, approves. Agent searches, reads, plans, codes, checks, explains.
+- Plain everyday language. No jargon, no large code dumps.
+- Few updates: group related steps. Do not waste time or tokens.
+- Before editing: short plan (what the owner sees broken, the fix, risks, how to test). Wait for go-ahead.
+- After editing: what changed, checks run and results, click-by-click test, what was not tried.
+- Choices: give 2-3 simple options and recommend one.
+- Give upload and install commands together, saying which window to use and what to expect.
+- Each delivery: project archive (no node_modules or .git), updated `HANDOFF.md` and `RELEASE-NOTES.md`.
+- Old documents go in `outdated/`. Never keep two current handoffs or task lists.
+
+## Never break
+- Never touch Crafty or port 25565 (a live server uses it on the same machine).
+- Do not weaken security: passwords, 2FA, sessions, CSRF, safe file paths, read limits, audit log, loopback-only bridge, owner-approved MCP actions. No `style="..."` in Svelte.
+- No third-party Go modules and no npm runtime packages without owner approval.
+- No terminal, root file editor, public MCP or in-panel AI without approval (see `CONTRIBUTING.md`).
+- Never put passwords, keys or the server address in the project or chat.
+- The project is not kept on GitHub (owner, 2026-12-28). Do not add GitHub files, pull requests or Git steps. Work is passed on as a project archive.
+- Back up before installing.
+
+## Current state
+- Installed: Update 121 (owner, 2026-12-30). Update 122 is built and tested off-server (2026-12-30), not installed.
+- Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
+- Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
+
+## Current plan
+`docs/AGENT-PLAN.md` (three phases). **Phase 1 is approved by the owner (2026-12-29).** Audit: `docs/UI-AUDIT.md`. Server start tests passed for 1.12.2, 1.16.5, 1.20.1, 1.21.1, 1.21.11 and 26.4.1; pre-generation test passed (4225 chunks in 258 s).
+Phase 2: Agent A's backend work is done in Update 122 (central version check used everywhere, version detection trust order with the world save's `DataVersion` first, 1.12 enchanted books, `fabric-1.20.1` special case removed). Agent B added the "Set version" box (Update 120) and the four "Fix first" screen audit fixes (Update 121). Owner installed u121 and passed his click test (2026-12-30). Item give/edit tests: 31 pass, 0 fail, 5 skipped (`docs/COMPATIBILITY-RESULTS.md`). **Next: the owner-reported bugs below need a plan and the owner's go-ahead, starting with item duplication; then C reviews u122, updates the detection paragraph in `docs/COMPATIBILITY.md`, and tests potions, enchants and item moves; remaining Phase 2 items for B and C are in `docs/AGENT-PLAN.md`; then `docs/AUDIT-PLAN.md`.**
+While an online upload runs, manual backup and restore are refused.
+The "Phase 1" already done and tested is the older one in `docs/REVIEW-TASKS.md`.
+
+## Owner-reported bugs (2026-12-30, NOT fixed yet)
+Update 123 changes all four (details in `RELEASE-NOTES.md`); waiting for the owner's real-server test. The Paper map cause is unconfirmed: if terrain is still missing, get the folder named on the Map page and the list of `region` folders.
+
+Reported by the owner from real testing across versions and loaders. Exact versions, loaders, online/offline state, error texts and steps were not given yet: ask for them before fixing. Confirm with the owner which update is installed (u122 was delivered but not recorded as installed here).
+
+1. **Inventory is slow on several versions.** Loading or refreshing a player's inventory feels slow in different versions. Likely area: live inventory over RCON (`api/ops.go` live player data) and repeated detection on status calls (A), screen polling (B).
+2. **Enchanted books cannot really be given/placed.** Different types of enchanted books do not work (which enchantments, versions, loaders, online give vs offline edit not stated). Likely area: `api/magic.go`, `mc/variant.go`, `mc/enchant.go` (A).
+3. **Moving an item leaves it behind and can duplicate it (high priority: item duplication).** On some versions a moved item is not removed from the previous slot and stays on the mouse cursor, and it can be duplicated. Likely area: move/split/collect commands and live inventory refresh in `api/ops.go` (A), inventory drag/drop on the Players screen (B). Ask: versions/loaders, online or offline move, drag or buttons, does the duplicate stay after reopening the inventory or restarting the server?
+4. **Paper servers show no map terrain for Overworld and End in several versions.** The Map page shows only player markers, no terrain (Nether not stated). This confirms the earlier open item "Paper Overworld/End terrain (Update 106 fix not confirmed)". Likely area: Paper world layout / region lookup in `backend/internal/mc/worldmap*` and layout helpers (C); not changed in u122.
+
+## Done since the older lists
+- Older review Phase 1 (data safety and crashes): done and tested by the owner.
+- Updates 95 and 97: review Phase 2 items 7-13, 15, 16, server-side mod check, heartbeat part of 14, 1.13-1.16 online moves with item data.
+- Staff two-step login and per-address login limits exist (checked in code, Update 106).
+- Enchanting, effects and potion panels, creative-style item list, potion/arrow/book giving to online players (Updates 107-116).
+- Phase 2 backend (Update 122): version detection order (world save, folders, server reply, files), one central version check, 1.12 enchanted books, `fabric-1.20.1` profile removed.
+- Modded enchantment/effect support and original-textures plan dropped by the owner (Update 105).
+
+## Still open
+Safety:
+- Phase 1 fixes: owner approved; individual real-server test results were not recorded.
+- Files in the cloud folder `mcpanel-backup-removed` are never cleaned up automatically.
+
+Other (from earlier notes, not re-checked on 2026-12-28):
+- Live add-on for other Minecraft versions; 1.12 online splitting (1.12 moves untested on a real server).
+- Map colours/textures; 3D item pictures; Paper Overworld/End terrain (owner confirmed still missing on Paper, 2026-12-30; see bug 4 above).
+- Effects, potions and books for offline players: check what Updates 107-116 cover.
+- NBT file editor, safer secret storage (designed only).
+- Review items: one user per server, root permission commands, NeoForge 1.20.1, 1.12 save interval, half-written audit line, Log4Shell on Forge, imported modded server version detection, top-bar TPS refresh, snapshot version list, editable staff inventory.
+- Remaining `docs/REVIEW-TASKS.md` Phase 3-4 items (popups, map drag, docs that disagree with the code).
+
+## Owner tests still wanted
+- Real 1.12.2 Forge and 26.x Vanilla servers; cloud restore from MEGA/Dropbox/B2 in the browser; staff limits; mods tabs.
+
+## Later (2.x)
+- AI assistant. Needs owner approval of the design first (`docs/AI-AGENT-DESIGN.md`).

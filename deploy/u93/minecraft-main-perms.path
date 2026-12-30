@@ -1,0 +1,15 @@
+# EXAMPLE ONLY. Review paths, group and unit names before installing as
+# /etc/systemd/system/minecraft-main-perms.path.
+# Watches the folders where Minecraft writes player files owner-only (0600) while the
+# server runs. Needs the matching minecraft-main-perms.service from the other example.
+[Unit]
+Description=Watch Minecraft player files for owner-only rewrites
+PartOf=minecraft-main.service
+
+[Path]
+PathChanged=/srv/minecraft/main/world/playerdata
+PathChanged=/srv/minecraft/main/world/players/data
+Unit=minecraft-main-perms.service
+
+[Install]
+WantedBy=minecraft-main.service

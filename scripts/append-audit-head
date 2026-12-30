@@ -1,0 +1,47 @@
+#!/bin/sh
+# Minimal SSH forced-command receiver for mcpanel audit chain-head exports.
+# Install on a separate collector host and restrict the SSH key to this command.
+set -eu
+umask 077
+
+expected_command=append-mcpanel-audit-head
+if [ "${SSH_ORIGINAL_COMMAND:-}" != "$expected_command" ]; then
+  echo "unexpected remote command" >&2
+  exit 2
+fi
+
+IFS= read -r line || { echo "missing audit-head record" >&2; exit 2; }
+if IFS= read -r extra; then
+  echo "only one audit-head record is accepted" >&2
+  exit 2
+fi
+
+# mcpanel audit-head emits UTC RFC3339Nano plus a fixed-width SHA-256 digest.
+if ! printf '%s\n' "$line" | grep -Eq '^time=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z sha256=[0-9a-fA-F]{64}$'; then
+  echo "invalid audit-head format" >&2
+  exit 2
+fi
+head_time=${line#time=}
+head_time=${head_time%% sha256=*}
+head_hash=${line##* sha256=}
+if ! date -u -d "$head_time" +%s >/dev/null 2>&1; then
+  echo "invalid audit-head timestamp" >&2
+  exit 2
+fi
+
+log_file=${MCPANEL_AUDIT_HEAD_LOG:-/var/lib/mcpanel-audit/heads.jsonl}
+log_dir=$(dirname -- "$log_file")
+mkdir -p "$log_dir"
+chmod 0700 "$log_dir"
+[ ! -L "$log_file" ] || { echo "collector log must not be a symlink" >&2; exit 2; }
+if [ ! -e "$log_file" ]; then
+  (umask 077; : > "$log_file")
+  chmod 0600 "$log_file"
+fi
+lock_file="$log_file.lock"
+exec 9>"$lock_file"
+flock -x 9
+[ ! -L "$log_file" ] || { echo "collector log must not be a symlink" >&2; exit 2; }
+# Timestamp grammar above contains no JSON metacharacters; digest is hex only.
+printf '{"received_at":"%s","head_time":"%s","sha256":"%s"}\n' \
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$head_time" "$head_hash" >> "$log_file"

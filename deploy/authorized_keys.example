@@ -1,0 +1,4 @@
+# Easier: sudo sh scripts/setup-mcp-key.sh key.pub (does the whole setup). Manual way:
+# Claude access over SSH (read-only). Put ONE line like this in the panel user's ~/.ssh/authorized_keys.
+# The key can only run the fixed command; "restrict" disables shell, port forwarding and agent forwarding.
+command="/usr/local/bin/mcpanel mcp-stdio -config /etc/mcpanel/config.json",restrict ssh-ed25519 AAAA...REPLACE_WITH_THE_CLAUDE_CLIENT_PUBLIC_KEY claude-mcp

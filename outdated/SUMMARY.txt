@@ -1,0 +1,10 @@
+This is a new early test version of the Minecraft control panel.
+It is for disposable test servers, not production use.
+The private game heartbeat now uses a separate local connection.
+Login protection now handles trusted web proxies more safely.
+The panel recognizes more server types and avoids guessing when unsure.
+Extra protections now cover TOTP, approvals, logs, backups and audit records.
+Mod installation now requires an owner and a safety backup.
+The Go program and its checksum were rebuilt in this sandbox.
+The website bundle and Java add-on still need builds and real server tests.
+Next, rebuild on a test machine and follow the detailed REPORT.md checks.

@@ -1,0 +1,16 @@
+# /etc/systemd/system/mcpanel-backup@.service   (instance name = server id, e.g. mcpanel-backup@main.service)
+# Takes a Restic backup ONLY if the server is confirmed stopped; otherwise exits non-zero and does nothing.
+# Stop the Minecraft unit first (e.g. via ExecStartPre from your own maintenance unit) if you want nightly backups.
+[Unit]
+Description=Restic backup of Minecraft server %i
+After=network.target
+
+[Service]
+Type=oneshot
+User=mcpanel
+Group=mcpanel
+ExecStart=/usr/local/bin/mcpanel backup -config /etc/mcpanel/config.json -server %i
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mcpanel /srv/minecraft /var/backups/mcpanel

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mcpanel:profile-schema:v1",
+  "title": "mcpanel server profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "loader", "minecraftVersionRange", "javaVersionRange", "logPatterns", "consoleAllowlist", "bridgeAvailable", "supportLabel"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"},
+    "loader": {"enum": ["unknown", "vanilla", "fabric", "quilt", "forge", "neoforge", "paper"]},
+    "minecraftVersionRange": {"type": "string", "minLength": 1},
+    "javaVersionRange": {"type": "string", "minLength": 1},
+    "modDirectory": {"type": ["string", "null"]},
+    "pluginDirectory": {"type": ["string", "null"]},
+    "metadataParserId": {"type": "string"},
+    "logPatterns": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^\\\\A.*\\\\z$"}},
+    "consoleAllowlist": {"type": "array", "maxItems": 64, "items": {"type": "object", "additionalProperties": false, "required": ["pattern"], "properties": {"pattern": {"type": "string", "pattern": "^\\\\A.*\\\\z$"}, "highRisk": {"type": "boolean"}}}},
+    "playerDataParserId": {"type": "string"},
+    "bridgeAvailable": {"type": "boolean"},
+    "supportLabel": {"enum": ["verified", "best-effort", "unsupported"]}
+  }
+}

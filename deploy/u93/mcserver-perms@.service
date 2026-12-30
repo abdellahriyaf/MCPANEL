@@ -1,0 +1,15 @@
+[Unit]
+Description=Repair group access to Minecraft player files
+PartOf=mcserver@%i.service
+
+[Service]
+Type=oneshot
+User=mcservers
+Group=mcservers
+ExecStart=/bin/sh /usr/local/lib/mcpanel/fix-player-perms.sh /srv/minecraft-servers/%i
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/minecraft-servers/%i

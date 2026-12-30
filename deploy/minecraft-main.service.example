@@ -1,0 +1,38 @@
+# EXAMPLE ONLY. Review the Java binary, JAR, memory, user, directory and hardening.
+[Unit]
+Description=Minecraft Java server (main)
+After=network.target
+
+[Service]
+Type=simple
+User=minecraft
+Group=minecraft
+WorkingDirectory=/srv/minecraft/main
+ExecStart=/usr/bin/java -Xms2G -Xmx4G -jar /srv/minecraft/main/server.jar nogui
+Restart=on-failure
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=120
+SuccessExitStatus=0 130 143
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/srv/minecraft/main
+UMask=0027
+# Minecraft writes some world files owner-only (for example world/playerdata/*.dat), which
+# makes offline player edits and Restic backups fail. These "+" lines run as root. The panel
+# account must be in group "minecraft" (for example SupplementaryGroups=minecraft).
+ExecStartPre=+/bin/sh -c 'chgrp -R -P minecraft /srv/minecraft/main && chmod -R g+rwX /srv/minecraft/main && find /srv/minecraft/main -type d -exec chmod g+s {} +'
+ExecStopPost=+/bin/sh -c 'chgrp -R -P minecraft /srv/minecraft/main; chmod -R g+rwX /srv/minecraft/main'
+# While the server runs it rewrites player files 0600. Add the watcher and repair units
+# (deploy/minecraft-main-perms.path.example and .service.example) and uncomment:
+# Wants=minecraft-main-perms.path
+# For the optional FIFO, add Requires=minecraft-main.socket, Sockets=minecraft-main.socket,
+# and StandardInput=socket after reviewing systemd socket activation on this host.
+
+[Install]
+WantedBy=multi-user.target

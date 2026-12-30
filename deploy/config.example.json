@@ -1,0 +1,28 @@
+{
+  "listen": "127.0.0.1:8080",
+  "bridgeListen": "127.0.0.1:8081",
+  "trustedProxies": [],
+  "dataDir": "/var/lib/mcpanel",
+  "secureCookies": true,
+  "userAgent": "mcpanel/0.x-pre (REPLACE-WITH-REAL-CONTACT)",
+  "instancesRoot": "/srv/minecraft",
+  "resticRepository": "/var/backups/mcpanel",
+  "resticPasswordFile": "/etc/mcpanel/restic-password",
+  "resticKeepDaily": 7,
+  "resticKeepWeekly": 4,
+  "resticKeepMonthly": 6,
+  "bridgeTokenFile": "/etc/mcpanel/bridge-token",
+  "craftyRoot": "/srv/migration/crafty-staging-copy",
+  "instances": [
+    {
+      "id": "main",
+      "name": "Main server",
+      "unit": "minecraft-main.service",
+      "dir": "/srv/minecraft/main",
+      "logFile": "logs/latest.log",
+      "commandFifo": "/run/minecraft-main.stdin",
+      "backupKeep": 7
+    }
+  ],
+  "backupKeep": 7
+}

@@ -1,0 +1,29 @@
+# EXAMPLE ONLY - review before use. Runs the panel unprivileged.
+[Unit]
+Description=Minecraft Control Panel
+After=network.target
+
+[Service]
+User=mcpanel
+ExecStart=/usr/local/bin/mcpanel serve -config /etc/mcpanel/config.json
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+MemoryMax=512M
+LockPersonality=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+PrivateTmp=true
+UMask=0077
+ReadWritePaths=/var/lib/mcpanel /PLACEHOLDER/path/to/server
+# On stop the panel waits for a running cloud upload (up to 12 h) or restore
+# (up to 6 h) before exiting, so systemd must allow it that long.
+TimeoutStopSec=13h
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

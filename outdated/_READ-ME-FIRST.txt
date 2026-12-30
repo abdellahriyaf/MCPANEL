@@ -1,0 +1,2 @@
+Everything in this folder is old. Do not follow it. Start at ../HANDOFF.md.
+The old README is README.md in this folder.

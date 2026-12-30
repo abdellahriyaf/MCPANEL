@@ -1,0 +1,16 @@
+# /etc/systemd/system/minecraft-main.socket
+# Gives the server a stdin FIFO the panel can write allow-listed commands to.
+[Socket]
+ListenFIFO=/run/minecraft-main.stdin
+SocketMode=0620
+SocketUser=minecraft
+SocketGroup=mcpanel
+RemoveOnStop=true
+FlushPending=true
+
+# In minecraft-main.service add:
+#   Requires=minecraft-main.socket
+#   Sockets=minecraft-main.socket
+#   StandardInput=socket
+#   StandardOutput=journal
+# And in the panel config for that instance: "commandFifo": "/run/minecraft-main.stdin"

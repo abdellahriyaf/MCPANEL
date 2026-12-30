@@ -1,0 +1,23 @@
+# EXAMPLE ONLY. Configure the dedicated remote collector and key first.
+[Unit]
+Description=Export mcpanel verified audit-chain head
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=mcpanel
+Group=mcpanel
+EnvironmentFile=/etc/mcpanel/audit-export.env
+ExecStart=/usr/local/libexec/mcpanel-export-audit-head
+NoNewPrivileges=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+UMask=0077

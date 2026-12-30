@@ -1,0 +1,81 @@
+name: Compatibility smoke
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'backend/**'
+      - 'scripts/compat-smoke.sh'
+      - 'backend/internal/profiles/**'
+      - 'backend/internal/api/**'
+      - 'fabric-bridge/**'
+      - 'docs/COMPATIBILITY.md'
+      - '.github/workflows/compat.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'scripts/compat-smoke.sh'
+      - 'backend/internal/profiles/**'
+      - 'backend/internal/api/**'
+      - 'fabric-bridge/**'
+      - 'docs/COMPATIBILITY.md'
+      - '.github/workflows/compat.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KEEP_SMOKE: '1'
+      SMOKE_ROOT: ${{ runner.temp }}
+      STARTUP_TIMEOUT: '300'
+      STOP_TIMEOUT: '90'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install smoke-test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq restic
+      - name: Check profiles and Go packages
+        working-directory: backend
+        env:
+          GOPROXY: 'off'
+          GOFLAGS: '-mod=mod'
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Download and start disposable server targets
+        if: vars.MC_EULA_ACCEPTED == 'YES'
+        env:
+          ACCEPT_MOJANG_EULA: ${{ vars.MC_EULA_ACCEPTED }}
+        run: scripts/compat-smoke.sh
+      - name: Explain why server smoke tests were skipped
+        if: vars.MC_EULA_ACCEPTED != 'YES'
+        run: echo "Set repository variable MC_EULA_ACCEPTED=YES only after the repository owner has reviewed and accepted the Minecraft EULA."
+
+      - name: Upload smoke logs and disposable test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-smoke-artifacts
+          path: ${{ runner.temp }}/mcpanel-compat
+          if-no-files-found: ignore
+          retention-days: 7

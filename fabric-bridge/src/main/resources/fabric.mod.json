@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "mcpanel_bridge",
+  "version": "${version}",
+  "name": "Minecraft Control Panel Bridge",
+  "description": "Authenticated, read-only live player telemetry bridge for Minecraft Control Panel.",
+  "environment": "server",
+  "entrypoints": { "main": ["com.mcpanel.bridge.McpanelBridge"] },
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

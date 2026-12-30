@@ -1,0 +1,1 @@
+Continue mcpanel from the attached ZIP. Read HANDOFF.md, CURRENT_STATE.md, TASK_TRACKER.md and DECISIONS.md, verify the real state, do not redo finished work. Ask whether Update 82 is installed. Keep it short, give upload and install commands together, include a handoff file with every ZIP.

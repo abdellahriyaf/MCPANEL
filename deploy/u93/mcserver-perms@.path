@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch player files of Minecraft server %i
+PartOf=mcserver@%i.service
+
+[Path]
+PathChanged=/srv/minecraft-servers/%i/world/playerdata
+PathChanged=/srv/minecraft-servers/%i/world/players/data
+Unit=mcserver-perms@%i.service

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "quilt",
+  "loader": "quilt",
+  "minecraftVersionRange": "*",
+  "javaVersionRange": "varies by Minecraft version",
+  "modDirectory": "mods",
+  "metadataParserId": "quilt.mod.json",
+  "playerDataParserId": "",
+  "bridgeAvailable": false,
+  "supportLabel": "best-effort",
+  "logPatterns": {
+    "join": "\\A.*\\]: ([A-Za-z0-9_]{1,16}) joined the game\\z",
+    "leave": "\\A.*\\]: ([A-Za-z0-9_]{1,16}) left the game\\z",
+    "chat": "\\A.*\\]: <([A-Za-z0-9_]{1,16})> (.*)\\z",
+    "done": "\\A.*Done \\([0-9.]+s\\)!.*\\z",
+    "stop": "\\A.*Stopping server\\z"
+  },
+  "consoleAllowlist": [
+    {
+      "pattern": "\\Alist\\z"
+    },
+    {
+      "pattern": "\\Asay [^\\x00-\\x1f\\x7f]{1,200}\\z"
+    },
+    {
+      "pattern": "\\Asave-all( flush)?\\z"
+    },
+    {
+      "pattern": "\\Awhitelist (add|remove) [A-Za-z0-9_.]{1,16}\\z"
+    },
+    {
+      "pattern": "\\Awhitelist (on|reload|list)\\z"
+    },
+    {
+      "pattern": "\\Awhitelist off\\z",
+      "highRisk": true
+    },
+    {
+      "pattern": "\\Akick [A-Za-z0-9_.]{1,16}( [^\\x00-\\x1f\\x7f]{1,100})?\\z",
+      "highRisk": true
+    },
+    {
+      "pattern": "\\Atime set (day|night|noon|midnight)\\z"
+    },
+    {
+      "pattern": "\\Aweather (clear|rain|thunder)\\z"
+    },
+    {
+      "pattern": "\\Adifficulty (peaceful|easy|normal|hard)\\z"
+    }
+  ]
+}
