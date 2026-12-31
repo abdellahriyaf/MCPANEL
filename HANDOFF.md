@@ -12,7 +12,7 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 - Give upload and install commands together, saying which window to use and what to expect.
 - Each delivery: TAR archive (no node_modules or .git), updated `HANDOFF.md`, `RELEASE-NOTES.md` and your `coordination/agent-x.md`.
 - GitHub: https://github.com/abdellahriyaf/MCPANEL. Work starts from `dev`. Agents never change `main` and never push; the owner handles GitHub.
-- Four agents work one at a time, in order: A, B, C, D. Agent D's job is not defined yet.
+- Four agents work one at a time, in order: A, B, C, D. Agent D works under Agent S.
 - Old documents go in `outdated/`. Never keep two current handoffs or task lists.
 
 ## Never break
@@ -27,8 +27,7 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 ## Current state
 - Installed and tested: Update 125 (trash screen). Owner reported all good (2026-12-31). Which of the four Update 123 bugs are fixed was not reported one by one.
 - Agent C reviewed u125, `api/trash.go` and `expired()`: no blocking bug. Notes in `coordination/agent-c.md`. Two small fixes there are NOT approved yet.
-- Next: cloud service choice (below). Plan given to the owner, waiting for go-ahead.
-- Owner request, later: choose which cloud services receive uploads.
+- Update 126 (Agent D): cloud service on/off switches. Owner approved (2026-12-31), built and tested off-server, NOT installed. Needs Agent S review.
 - Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 

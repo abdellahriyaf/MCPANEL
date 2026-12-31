@@ -115,6 +115,7 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("GET /api/progress", s.guard("read", s.progressGet))
 	m.HandleFunc("GET /api/cloud", s.guard("config", s.cloudGet))
 	m.HandleFunc("POST /api/cloud", s.guard("config", s.cloudSave))
+	m.HandleFunc("POST /api/cloud/enabled", s.guard("config", s.cloudSwitch))
 	m.HandleFunc("POST /api/cloud/upload", s.guard("config", s.cloudStart))
 	m.HandleFunc("POST /api/cloud/oauth", s.guard("config", s.oauthStart))
 	m.HandleFunc("GET /oauth/cloud", s.oauthBack)

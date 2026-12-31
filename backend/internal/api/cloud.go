@@ -116,9 +116,10 @@ func (s *Server) cloudGet(w http.ResponseWriter, _ *http.Request, _ ctx) {
 	}
 	sort.Strings(names)
 	_, missing := exec.LookPath("rclone")
+	off, offErr := s.cloudOff()
 	cloudMu.Lock()
 	defer cloudMu.Unlock()
-	writeJSON(w, 200, map[string]any{"connected": names, "installed": missing == nil, "status": cloudState})
+	writeJSON(w, 200, map[string]any{"connected": names, "off": off, "switchError": offErr != nil, "installed": missing == nil, "status": cloudState})
 }
 
 // cloudOpen creates the backup folder when needed (Backblaze B2 needs its bucket
@@ -296,7 +297,8 @@ func (s *Server) CloudJobRunning() bool {
 // Call BeginShutdown first so no new job can start while waiting.
 func (s *Server) WaitCloudJobs() { s.cloudJobs.Wait() }
 
-// cloudUpload mirrors the repository to every connected service, in the background.
+// cloudUpload mirrors the repository to every connected service that is switched
+// on, in the background.
 func (s *Server) cloudUpload() error {
 	names := []string{}
 	for n := range s.cloudRead() {
@@ -306,6 +308,14 @@ func (s *Server) cloudUpload() error {
 	repo := s.Cfg.ResticRepository
 	if len(names) == 0 {
 		return errors.New("connect a service first; backups must be a folder on this server")
+	}
+	off, err := s.cloudOff()
+	if err != nil {
+		return err
+	}
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(off, n) })
+	if len(names) == 0 {
+		return errors.New("every connected service is switched off; nothing was uploaded")
 	}
 	if err := checkBackupRepo(repo, true); err != nil {
 		return err
@@ -335,9 +345,18 @@ func (s *Server) cloudUpload() error {
 				failed = append(failed, name)
 				continue
 			}
+			// The owner may have switched this service off during the upload.
+			now, err := s.cloudOff()
+			if err != nil {
+				failed = append(failed, name)
+				continue
+			}
+			if slices.Contains(now, name) {
+				continue
+			}
 			c, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
 			// Make the folder or bucket first: B2 does not create a missing bucket on sync.
-			err := exec.CommandContext(c, "rclone", "--config", s.rcloneConf(), "--low-level-retries", "1", "mkdir", name+":mcpanel-backup").Run()
+			err = exec.CommandContext(c, "rclone", "--config", s.rcloneConf(), "--low-level-retries", "1", "mkdir", name+":mcpanel-backup").Run()
 			var cmd *exec.Cmd
 			if err == nil {
 				if err := checkBackupRepo(repo, true); err != nil {

@@ -42,4 +42,19 @@ describe('Cloud', () => {
     expect(screen.getByLabelText('Application key')).toHaveAttribute('type', 'password');
     expect(screen.getByText(/bucket named mcpanel-backup/)).toBeInTheDocument();
   });
+
+  it('switches uploads off per service', async () => {
+    api.mockImplementation(async (m, p, b) => (b ? { ok: true } : { ...cloud, off: ['mega'] }));
+    render(Cloud, { inst: { id: 's1', state: 'inactive' } });
+    expect(await screen.findByRole('checkbox', { name: 'MEGA' })).not.toBeChecked();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Google Drive' }));
+    await vi.waitFor(() => expect(api).toHaveBeenCalledWith('POST', '/api/cloud/enabled', { provider: 'google', enabled: false }));
+  });
+
+  it('blocks upload when everything is off', async () => {
+    api.mockResolvedValue({ ...cloud, off: ['google', 'mega'] });
+    render(Cloud, { inst: { id: 's1', state: 'inactive' } });
+    expect(await screen.findByText(/All services are switched off/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Upload now' })).toBeDisabled();
+  });
 });

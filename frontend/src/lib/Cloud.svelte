@@ -24,6 +24,7 @@
   function choose(id) { pick = id; values = {}; appId = ''; appSecret = ''; err = ''; ok = ''; }
   const save = () => run(async () => { await api('POST', '/api/cloud', { provider: pick, values }); values = {}; pick = ''; ok = 'Connected.'; });
   const remove = (provider) => run(() => api('POST', '/api/cloud', { provider, remove: true }));
+  const setOn = (provider, enabled) => run(() => api('POST', '/api/cloud/enabled', { provider, enabled }));
   const upload = () => run(async () => { await api('POST', '/api/cloud/upload'); ok = 'Upload started.'; });
   const redirect = location.origin + '/oauth/cloud';
   const signIn = () => run(async () => {
@@ -37,6 +38,8 @@
       ok = `Restoring from ${nameOf(a.provider)}. Keep the server stopped until it finishes.`;
     });
   }
+  $: off = info?.off || [];
+  $: anyOn = !info?.switchError && info?.connected.some((c) => !off.includes(c));
   $: sid = inst?.id;
   $: sid, (ask = null);
   $: oauth = pick === 'google' || pick === 'dropbox';
@@ -49,7 +52,7 @@
 <h2>Online backup</h2>
 {#if err}<div class="err" role="alert">{err}</div>{/if}{#if ok}<div class="ok" role="status">{ok}</div>{/if}
 <div class="card">
-  <p class="mute">Your encrypted backups are copied to every connected service, once a day or when you press the button. Keep a copy of the backup password file: without it the copies cannot be restored.</p>
+  <p class="mute">Your encrypted backups are copied to every connected service that is switched on, once a day or when you press the button. Keep a copy of the backup password file: without it the copies cannot be restored.</p>
   {#if info && !info.installed}<p class="err">Install rclone on the server first: sudo apt install -y rclone</p>{/if}
   <div class="row">{#each services as [id, label]}<button class:primary={pick === id} aria-pressed={pick === id} on:click={() => choose(id)}>{label}{info?.connected.includes(id) ? ' ✓' : ''}</button>{/each}</div>
   {#if oauth}
@@ -68,7 +71,14 @@
     <button class="primary" disabled={busy} on:click={save}>Connect</button>
     {#if info?.connected.includes(pick)}<button disabled={busy} on:click={() => (leave = pick)}>Disconnect</button>{/if}
   {/if}
-  {#if info?.connected.length}<p><button class="primary" disabled={busy || active || !info.installed} on:click={upload}>{info.status.running ? 'Uploading…' : 'Upload now'}</button></p>{/if}
+  {#if info?.switchError}<p class="err" role="alert">The upload switches could not be read, so nothing is uploaded.</p>
+  {:else if info?.connected.length}
+    <p>Upload to:</p>
+    {#each info.connected as c}<div class="row"><label><input type="checkbox" checked={!off.includes(c)} disabled={busy} on:change={(e) => setOn(c, e.currentTarget.checked)}> {nameOf(c)}</label></div>{/each}
+    <p class="mute">A switched-off service keeps its existing copy, which gets older. You can still restore from it.</p>
+    {#if !anyOn}<p class="err" role="alert">All services are switched off. Nothing is being uploaded.</p>{/if}
+  {/if}
+  {#if info?.connected.length}<p><button class="primary" disabled={busy || active || !info.installed || !anyOn} on:click={upload}>{info.status.running ? 'Uploading…' : 'Upload now'}</button></p>{/if}
   {#if info?.status.at}<p class="mute">Last upload {fmt(info.status.at)}: {info.status.result === 'ok' ? 'done.' : info.status.result}</p>{/if}
   {#if info?.status.restoreAt}<p class={info.status.restoreResult === 'ok' ? 'ok' : 'err'} role="status">Last cloud restore {fmt(info.status.restoreAt)} from {nameOf(info.status.restoreProvider)}{info.status.restoreSnapshot ? ` (${info.status.restoreSnapshot})` : ''}: {info.status.restoreResult === 'ok' ? 'done.' : info.status.restoreResult}</p>{/if}
   {#if info?.status.restoreLeftOut?.length}<div class="banner" role="status">These shortcuts pointed outside the server folder, so they were not restored:

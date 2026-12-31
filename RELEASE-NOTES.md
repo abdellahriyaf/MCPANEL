@@ -1,3 +1,11 @@
+# Update 126 (2026-12-31, Agent D): choose which cloud services get uploads; NOT installed yet
+- Online backup: an on/off box per connected service. All on by default. Applies to daily and manual uploads.
+- A switched-off service keeps its copy (it gets older) and can still be restored from.
+- Switching off during an upload skips that service if it has not started yet; an upload already running finishes.
+- If the saved switches cannot be read, nothing is uploaded and the screen says so.
+- Not tried: real cloud accounts, real server, ARM64, browser look (phone or desktop).
+- Install: `make VERSION=u126 backend`, then `sudo sh scripts/install-u126.sh`; undo: `sudo sh scripts/rollback-u126.sh` (the old program ignores the switches and uploads to all).
+
 # Update 125 (2026-12-31, Agent B): trash screen, installed; owner reports all good (2026-12-31)
 - New owner-only Trash tab under Backups & Files: list, restore, delete forever (both ask first).
 - Delete messages on Files, Worlds and Servers now say items go to the trash for 7 days. Backups page explains safety copies.
