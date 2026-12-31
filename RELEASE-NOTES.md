@@ -1,4 +1,10 @@
-# Update 124 (2026-12-31): safety fixes, built and tested off-server, NOT installed
+# Update 125 (2026-12-31, Agent B): trash screen, built and tested off-server, NOT installed
+- New owner-only Trash tab under Backups & Files: list, restore, delete forever (both ask first).
+- Delete messages on Files, Worlds and Servers now say items go to the trash for 7 days. Backups page explains safety copies.
+- Screen files rebuilt. No server code changed.
+- Install: `make VERSION=u125 backend`, then `sudo sh scripts/install-u125.sh`; undo: `sudo sh scripts/rollback-u125.sh`.
+
+# Update 124 (2026-12-31): safety fixes, installed; owner reports all tests passed (2026-12-31)
 - Sign-in tries are counted before the password or code is checked. An IPv6 /64 counts as one address.
 - Backup limits never count or remove pre-restore and pre-mod-install snapshots. Those older than 30 days are cleared after the next normal backup; they can also be deleted on the Backups page.
 - Deleted worlds, files, leftover folders and servers go to a 7-day trash (`.mcpanel-trash` beside the server folder). If they cannot be moved there, nothing is deleted. There is NO trash screen yet.

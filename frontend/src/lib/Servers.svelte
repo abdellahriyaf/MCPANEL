@@ -27,7 +27,7 @@
   $: if (canConfig && instances) scan();
   async function clean(names) {
     busy = true; err = ''; ok = ''; wipe = null;
-    try { for (const name of names) await api('POST', '/api/leftovers/delete', { name, confirm: true }); ok = 'Deleted.'; }
+    try { for (const name of names) await api('POST', '/api/leftovers/delete', { name, confirm: true }); ok = 'Moved to the trash.'; }
     catch (e) { err = e.message; } finally { busy = false; await scan(); }
   }
   async function destroy(id) {
@@ -80,7 +80,7 @@
     {#each left as l}<div class="row"><span class="font-mono">{l.name}</span><span class="mute">{(l.bytes / 1048576).toFixed(1)} MB</span><button class="mc-btn xs mc-btn-danger" disabled={busy} on:click={() => (wipe = [l.name])}>Delete</button></div>{/each}
   </div>
 {/if}
-{#if wipe}<Confirm title="Delete forever?" body={`${wipe.join(', ')}: worlds and mods in these folders cannot be recovered.`} action="Delete" onYes={() => clean(wipe)} onNo={() => (wipe = null)} />{/if}
+{#if wipe}<Confirm title="Move to trash?" body={`${wipe.join(', ')}: these folders move to the trash. You can restore them for 7 days.`} action="Delete" onYes={() => clean(wipe)} onNo={() => (wipe = null)} />{/if}
 {#if sure}<Confirm title={`Rebuild ${sure.id}?`} body="This installs a fresh server. The world and mods are not carried over; the old folder is kept under Cleanup." action="Rebuild" onYes={rebuild} onNo={() => (sure = null)} />{/if}
 {#if edit}
 <div class="card"><h2>Settings for {edit.id}</h2>
@@ -116,5 +116,5 @@
   {/if}
 </div>
 {#if ask}<div class="modal-bg"><div class="modal" role="alertdialog" aria-label="Remove server"><h2>Remove {ask}?</h2>
-  <p><b>Remove</b> only takes it off the list: its files, worlds and backups stay on disk. <b>Delete everything</b> also deletes its world and mods forever. Restic backups are not deleted.</p>
+  <p><b>Remove</b> only takes it off the list: its files, worlds and backups stay on disk. <b>Delete everything</b> moves its files, world and mods to the trash for 7 days. Restic backups are not deleted.</p>
   <div class="row"><button on:click={() => remove(ask, true)}>Remove</button><button class="danger" on:click={() => destroy(ask)}>Delete everything</button><button on:click={() => (ask = null)}>Cancel</button></div></div></div>{/if}

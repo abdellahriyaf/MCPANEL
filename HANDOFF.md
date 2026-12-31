@@ -25,8 +25,9 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 - Back up before installing.
 
 ## Current state
-- Installed and tested: Update 123 (owner, 2026-12-30). Which of the four bugs below are now fixed was not reported one by one.
-- Update 124 (Agent A, safety fixes) is built and tested off-server, NOT installed. It has no trash screen yet: Agent B builds it before the owner relies on the trash.
+- Installed and tested: Update 124 (owner: all passed, 2026-12-31). Which of the four Update 123 bugs are fixed was not reported one by one.
+- Update 125 (Agent B, trash screen) is built and tested off-server, NOT installed. Next: Agent C reviews it.
+- Owner request, later: choose which cloud services receive uploads.
 - Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 

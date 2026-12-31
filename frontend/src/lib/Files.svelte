@@ -12,7 +12,7 @@
     catch (e) { msg = e.message; }
     if (sid !== inst.id) return;
     await open(at); err = msg;
-    if (!msg) ok = `Deleted ${names.length} ${names.length === 1 ? 'item' : 'items'}.`;
+    if (!msg) ok = `Moved ${names.length} ${names.length === 1 ? 'item' : 'items'} to the trash.`;
   }
   $: zipURL = `/api/instances/${inst.id}/download?path=${encodeURIComponent(path)}` + picked.map((n) => `&name=${encodeURIComponent(n)}`).join('');
   $: shown = find ? entries.filter((e) => e.name.toLowerCase().includes(find.toLowerCase())) : entries;
@@ -128,5 +128,5 @@
     <span>{#if canEdit && e.dir}<a class="btn" href={`/api/instances/${inst.id}/download?path=${encodeURIComponent(path)}&name=${encodeURIComponent(e.name)}`} download>Download .zip</a>{:else if canEdit}<a class="btn" href={`/api/instances/${inst.id}/download?path=${encodeURIComponent(join(e.name))}`} download>Download</a> <label class="btn">Replace<input type="file" hidden on:change={(ev) => replace(ev, e.name)}></label>{/if}</span>
   {/each}</div>{/if}
 </div>
-{#if doomed}<Confirm title="Delete permanently?" body={`${doomed.slice(0, 5).join(', ')}${doomed.length > 5 ? ` and ${doomed.length - 5} more` : ''} will be deleted, including everything inside folders. This cannot be undone. The server must be stopped.`} action="Delete" onYes={remove} onNo={() => (doomed = null)} />{/if}
+{#if doomed}<Confirm title="Move to trash?" body={`${doomed.slice(0, 5).join(', ')}${doomed.length > 5 ? ` and ${doomed.length - 5} more` : ''} will move to the trash, including everything inside folders. The owner can restore it for 7 days. The server must be stopped.`} action="Delete" onYes={remove} onNo={() => (doomed = null)} />{/if}
 {#if leaving}<Confirm title="Leave without saving?" body="Your changes to this file will be lost." action="Leave" onYes={() => { leaving = false; up(); }} onNo={() => (leaving = false)} />{/if}

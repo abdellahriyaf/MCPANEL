@@ -41,4 +41,4 @@
 </div>
 {#if pick}<Confirm title="Switch world?" body={`The server will load “${pick}” the next time it starts. Nothing is deleted.`} action="Switch world" danger={false} onYes={sw} onNo={() => (pick = null)} />{/if}
 
-{#if gone}<Confirm title={`Delete world ${gone}?`} body="It is deleted from the disk and cannot be recovered." action="Delete" onYes={drop} onNo={() => (gone = '')} />{/if}
+{#if gone}<Confirm title={`Delete world ${gone}?`} body="It moves to the trash. You can restore it for 7 days." action="Delete" onYes={drop} onNo={() => (gone = '')} />{/if}

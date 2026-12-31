@@ -16,3 +16,9 @@
 # Agent B (2026-12-30, Update 121)
 - Done: four "Fix first" audit items; web/dist rebuilt; u121 scripts.
 - For C: review, and check the phone layout.
+
+# Agent B (2026-12-31, Update 125)
+- Done: Trash.svelte (+3 tests), owner-only Trash tab, delete wording, Backups note, web/dist, u125 scripts. No Go changes.
+- Not tried: real server, a real browser, phone layout, ARM64.
+- For C: review Update 125 and Agent A's trash path handling (`api/trash.go`, `expired()` in `api/backupkeep.go`).
+- Owner request, later: choose which cloud services receive uploads.

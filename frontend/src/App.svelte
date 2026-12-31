@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { api, setCsrf, setUnauthorized, stateLabel } from './api.js';
   import { GLOBAL_VIEWS, allowedViews, parseRoute, routeFor, sectionsFor, pageEntries } from './routes.js';
-  import Power from './lib/Power.svelte'; import InventoryPage from './lib/InventoryPage.svelte';
+  import Power from './lib/Power.svelte'; import Trash from './lib/Trash.svelte'; import InventoryPage from './lib/InventoryPage.svelte';
   import SetVersion from './lib/SetVersion.svelte';
   import Login from './lib/Login.svelte'; import Overview from './lib/Overview.svelte'; 
   import Settings from './lib/Settings.svelte'; import Worlds from './lib/Worlds.svelte'; import Mods from './lib/Mods.svelte';
@@ -165,6 +165,7 @@
       {:else if view === 'mcp'}<Mcp />
       {:else if view === 'migration'}<CraftyMigration />
       {:else if view === 'me'}<MyAccount />
+      {:else if view === 'trash' && canOp}<Trash {refresh} />
       {:else if !inst}<div class="card empty">No servers yet. Open <b>Servers</b> in the menu to add one.</div>
       {:else if view === 'overview'}<Overview {inst} {go} isOwner={canOp} canLogs={canRun} />
       {:else if view === 'console' && role !== 'viewer'}<LiveLog {inst} canSend={canRun} /><FullLog {inst} />
