@@ -33,10 +33,8 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 
 ## Current plan
-`docs/AGENT-PLAN.md` (three phases). **Phase 1 is approved by the owner (2026-12-29).** Audit: `docs/UI-AUDIT.md`. Server start tests passed for 1.12.2, 1.16.5, 1.20.1, 1.21.1, 1.21.11 and 26.4.1; pre-generation test passed (4225 chunks in 258 s).
-Phase 2: Agent A's backend work is done in Update 122 (central version check used everywhere, version detection trust order with the world save's `DataVersion` first, 1.12 enchanted books, `fabric-1.20.1` special case removed). Agent B added the "Set version" box (Update 120) and the four "Fix first" screen audit fixes (Update 121). Owner installed u121 and passed his click test (2026-12-30). Item give/edit tests: 31 pass, 0 fail, 5 skipped (`docs/COMPATIBILITY-RESULTS.md`). **Next: the owner-reported bugs below need a plan and the owner's go-ahead, starting with item duplication; then C reviews u122, updates the detection paragraph in `docs/COMPATIBILITY.md`, and tests potions, enchants and item moves; remaining Phase 2 items for B and C are in `docs/AGENT-PLAN.md`; then `docs/AUDIT-PLAN.md`.**
+`docs/AGENT-PLAN.md`: six phases, agents A, B, C, D in a loop (owner approved 2026-12-31). `coordination/TURN.md` says whose turn it is. The security findings in `docs/AUDIT-PLAN.md` are approved. While the loop runs, its go-ahead rule replaces "wait for go-ahead" above. Agent S reviews at the end.
 While an online upload runs, manual backup and restore are refused.
-The "Phase 1" already done and tested is the older one in `docs/REVIEW-TASKS.md`.
 
 ## Owner-reported bugs (2026-12-30; changed in Update 123)
 Update 123 changes all four (details in `RELEASE-NOTES.md`); waiting for the owner's real-server test. The Paper map cause is unconfirmed: if terrain is still missing, get the folder named on the Map page and the list of `region` folders.

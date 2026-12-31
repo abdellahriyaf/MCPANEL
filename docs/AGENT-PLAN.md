@@ -1,96 +1,73 @@
-# mcpanel: plan for three Claude agents, three phases
+# mcpanel: full plan, four agents in a loop
 
-Written 27 December 2026, from a review of u116.
+Written 2026-12-31 by Agent S at the owner's request. Replaces the 27 December plan (in `outdated/`).
 
-## 0. Read this first (every agent)
+## How the loop works
 
-1. Read `HANDOFF.md`, `CONTRIBUTING.md`, then this file. Ignore `outdated/`. If they conflict, `HANDOFF.md` wins.
-2. The owner, Abdellah, is a beginner. Use plain words and no large code dumps.
-3. Before editing: give a short plan (what is broken, the fix, risks, how to test) and **wait for his go-ahead**.
-4. After editing: what changed, what you ran and the results, click-by-click test, what you did not try.
-5. Never touch Crafty or port 25565. Never weaken security. No new dependencies without approval. No server addresses, keys or passwords in the repo.
-6. Never call your own work approved. Abdellah approves it.
-7. Check the code before trusting this file. Line numbers and findings may be out of date.
+1. `coordination/TURN.md` says the phase and whose turn it is. If it is not your turn, say so and stop.
+2. Order: A, B, C, D, then A again. Do only your own part of the current phase.
+3. The owner approved this plan, so start without waiting for another go-ahead. Still stop and ask before: a new dependency, anything that weakens security, a change to how the live servers run, deleting owner data, or a choice this plan does not settle.
+4. Agent S is not asked to review between turns. S reviews once, when all phases are finished. C is the reviewer inside the loop.
+5. End your turn with: a TAR of changed and new files only, paths from the project root (no .git, node_modules or HANDOFF.local.md), named `turn-p<phase>-<letter>.tar`; a list of deleted files; real check results; your `coordination/agent-x.md`; and TURN.md set to the next agent.
+6. Run all required checks in `CONTRIBUTING.md`. Never claim an untested thing works.
+7. A phase is finished when D confirms: every item done, C has no open blocking problem, checks pass. If not, D keeps the same phase number and hands back to A. If so, D moves TURN.md to the next phase.
+8. Nothing to do in your part? Say so, update TURN.md and pass on.
 
-**Goal:** works with Minecraft 1.12 through 26.x, not tied to one version or loader.
+## Who does what
 
-## 1. The team
-
-| Agent | Job | Owns (only this agent edits) |
+| Agent | Job | Files |
 |---|---|---|
-| **A: Core** (also coordinator) | Backend, security, version logic | `backend/` except C's files; `HANDOFF.md`, `RELEASE-NOTES.md` |
-| **B: Interface** | Screens, usability, accessibility | `frontend/` |
-| **C: World and Proof** | Terrain map, tests across versions, review of A and B | `backend/internal/mc/worldmap*`, new `backend/internal/api/pregen*`, `scripts/`, compatibility docs |
+| A | Backend, security, version logic | `backend/` except C's |
+| B | Screens, phone layout; rebuilds `web/dist` | `frontend/`, `backend/internal/web/dist` |
+| C | Tests, review of A and B, map generator | tests, `worldmap*`, `pregen*`, test scripts, compatibility docs |
+| D | Release: install and rollback, documents, closing the phase | install and rollback scripts, `docs/` |
 
-### Working together
+Every agent may add to `HANDOFF.md` and `RELEASE-NOTES.md`. For another agent's files, write a request in your coordination note.
 
-- Start from the GitHub `dev` branch or the newest archive. Never change `main`, never push; hand back a TAR. Only one agent works at a time, in the order A, B, C, D.
-- Keep changes small.
-- Each agent keeps `coordination/agent-x.md` in the project: doing, done, blocked, needs from others.
-- Need a change in another agent's files? Write the request there. Do not edit them.
-- B and C get new API shapes from A in writing **before** building on them.
-- Only A rebuilds `backend/internal/web/dist`, once, at the end of each phase.
-- A phase ends only when its gate passes and Abdellah approves. Do not start the next one early.
+## Audit findings (owner accepted all, 2026-12-31)
 
-### Checks before every delivery
+Details are in `docs/AUDIT-PLAN.md`. A, B, C, D, E, F confirmed against current code. I, J confirmed on u121, check again. G not checked: check first. H is designed only.
 
-Run everything under "Required checks" in `CONTRIBUTING.md`. Go needs `gcc` and `libsqlite3-dev`; on Windows use WSL.
+## Phase 1: cloud status and small safety fixes
+- **A:** per cloud service, save last successful upload, last try and result (survives restart; a failed or skipped try never moves the success time; no tokens or raw errors), return it from `GET /api/cloud`. Do not say "done" when nothing was sent. Fix findings C, D, E, I, J.
+- **B:** one line per service: name, on or off, last success or "Never", latest failure. Readable on a phone.
+- **C:** test one service failing, one off, restart, disconnect and reconnect; test each fix; review.
+- **D:** one shared install script and one rollback script that restarts the old panel if any step fails. Backups note: safety copies are cleared at the first normal backup after 30 days. `deploy/mcpanel.service.example` and `INSTALLATION.md`: allow the folder above the server, so trash works.
 
-### Seeing the UI
+## Phase 2: busy servers and the owner's four bugs
+Ask the owner which of the four bugs (`HANDOFF.md`) still happen, with version, loader and steps.
+- **A:** finding F (lock each server so a backup and a start cannot overlap, MCP process too) and G (stopped server for chunk export). Fix remaining inventory, enchanted book, duplication and Paper map problems (map code: C).
+- **B:** screen side of those bugs; show why an action is refused.
+- **C:** tests for moves (no duplication), books, potions, enchants, Paper Overworld and End map.
+- **D:** release, plus a click test for the owner.
 
-Use the Playwright plugin with a local dev panel (`make dev`, sample data only). Screenshot each changed screen at desktop width and at 390 px. Never point the browser at the live server.
+## Phase 3: separate servers and secrets
+- **A:** finding A (per-server permission checked on every route, including add-ons, art and MCP; the owner sees all; existing accounts keep their access until the owner changes it; new accounts get none). Finding B (one system user per server). Finding H (cloud keys encrypted, following `docs/SECRET-STORAGE.md`).
+- **B:** screen to choose each user's servers.
+- **C:** prove one user cannot reach another server by changing an ID; prove one server cannot read another's files; review.
+- **D:** careful move and undo steps for finding B. Owner tries it on the test server first. Never touch Crafty or port 25565.
 
-Agent D was added on 2026-12-30, fourth in order. Its job and files are not defined yet; ask the owner.
+## Phase 4: any version, any loader
+- **A:** remaining version and loader gaps in `docs/VERSIONS.md`.
+- **B:** show version, loader and confidence; say why a feature is unavailable; one job bar; large tap targets; keyboard use in inventory and map.
+- **C:** tests per version group and loader; update `docs/COMPATIBILITY.md`; mark "Verified" only for real runs.
+- **D:** release and owner test list.
 
-## 2. Phase 1: safety
+## Phase 5: ready-made terrain map (appendix below)
+- **C leads:** generator, limits, copy and transfer.
+- **A:** security and job locking, mod install path.
+- **B:** area selection, estimate, progress, pause and cancel, markers.
+- **D:** release. Gate as in the appendix.
 
-**A**
+## Phase 6: finishing
+- **A:** undo for inventory edits; automatic cleanup choice for removed cloud files; B2 bucket name clash; mod and datapack removal goes to trash.
+- **B:** first-time setup page; inventory undo button; repair a damaged cloud switches file; remaining popup and map drag items in `docs/REVIEW-TASKS.md`.
+- **C:** full final audit of the whole panel.
+- **D:** make documents match the code; final report for Agent S and the owner, listing everything not tested on a real server.
 
-1. A backup containing a symlink saves but cannot be restored (reproduced). Make backup and restore follow one safe policy. Add a round-trip test.
-2. Cloud `rclone sync` can run during a local backup or prune. Add a shared lock and a repository check; propose a non-destructive copy.
-3. Status and log streams stay open after a session is revoked. Re-check on each tick.
-4. The export-zip upload is cut at the 30 s read timeout. Extend the deadline.
+Not in this plan (each needs the owner's separate approval): SFTP, outside API, Discord control, Bedrock, in-panel AI, licence and publishing.
 
-**B**
-
-1. Screenshot every screen and write `docs/UI-AUDIT.md`: what is confusing, broken on phones, or unreadable.
-2. Stop polling in hidden tabs and when no job is running (`Progress`, `WorldMap`).
-3. Live log: pause, keep scroll position, offer reconnect.
-
-**C**
-
-1. Write failing tests for A's items 1 and 3, then review A's fixes.
-2. Set up disposable test servers for 1.12.2, 1.16.5, 1.20.1, 1.21.1, 1.21.11 and the newest 26.x. Abdellah must accept the Minecraft EULA first.
-3. Spike: prove pre-generation works on one disposable Fabric server and measure disk and time.
-
-**Gate:** all checks pass, the four fixes are tested, Abdellah has seen the UI audit.
-
-## 3. Phase 2: any version, any loader
-
-**A**
-
-1. New package `mcversion`: parses releases, pre-releases, snapshots and 26.x, and returns capabilities. No other code compares version numbers.
-2. Groups: 1.12; 1.13–1.16; 1.17–1.20.4; 1.20.5–1.21.4; 1.21.5–1.21.11; 26.x. Check each boundary against real behaviour.
-3. Trust order: the file's `DataVersion`, folders on disk, the server's reply, then the version table.
-4. Unknown version: do **not** assume newest. Disable version-specific writes and ask the owner to set it.
-5. Loaders add features and never block basic ones. Remove the `fabric-1.20.1` special case once tests cover it.
-6. Support enchanted books on 1.12.
-
-**B**
-
-1. Show version, loader and confidence on Overview, with an owner override.
-2. Every unavailable feature says why.
-3. One job bar on all pages; large tap targets on phones; keyboard pass through inventory and map.
-
-**C**
-
-1. Automated test per group: give an item, read it, edit it offline, restart, read again.
-2. Repeat on Fabric, Paper, Forge and NeoForge where each exists.
-3. Publish a per-feature table. "Verified" only for combinations that really ran.
-
-**Gate:** every group passes on vanilla; failures are listed honestly.
-
-## 4. Phase 3: ready-made terrain map
+## Appendix: terrain map specification (Phase 5)
 
 ### What it is
 
@@ -154,29 +131,3 @@ Optimise for each: batch size, pause when players are online or tick time rises,
 **B:** area selection on the map, estimate before start, progress, pause and cancel, structure markers with a toggle, dimension picker including modded ones.
 
 **Gate:** each enabled row above passes on a disposable server, including one heavily modded; the live server stays usable; limits shown in the UI.
-
-## 5. Abdellah's requests
-
-Write what you want here. A assigns each to one agent and one phase.
-
-- [ ]
-- [ ]
-
-## 6. Start messages (copy one into each Claude session)
-
-**Agent A:** You are Agent A (Core and coordinator). Read `docs/AGENT-PLAN.md` and follow it. Start Phase 1: give me your plan and wait.
-
-**Agent B:** You are Agent B (Interface). Read `docs/AGENT-PLAN.md` and follow it. Start Phase 1: give me your plan and wait.
-
-**Agent C:** You are Agent C (World and Proof). Read `docs/AGENT-PLAN.md` and follow it. Start Phase 1: give me your plan and wait.
-
-## Next task: latest update for each cloud service (owner request, 2026-12-31)
-
-Goal: on Online backup, every connected service shows its name, on or off, when it was last updated successfully, and whether the latest try failed.
-
-- **Agent A (backend):** save per service: last successful upload time, last try time and result. Keep it after a restart. A failed or skipped try never moves the success time. No tokens or raw error text in it. Return it from `GET /api/cloud` and write the shape in `coordination/agent-a.md`. Also fix: if every service is switched off during an upload, do not report "done" or delay the next daily upload.
-- **Agent B (screens):** one line per service, readable on a phone. Show "Never" when there is no successful upload, and "Off" with the old date for a switched-off service. No `style="..."`.
-- **Agent C (proof):** test one service failing, one off, a restart, and disconnect then reconnect.
-- **Agent D (release):** release notes, install and rollback steps.
-
-Accept when: each service's date changes only after its own successful upload, and all checks in `CONTRIBUTING.md` pass.

@@ -1,4 +1,7 @@
-# Next plan: security audit fixes (after Phase 2; not approved yet)
+# Security audit fixes: APPROVED, use these (owner, 2026-12-31)
+
+Owner accepted all findings. Scheduled in `docs/AGENT-PLAN.md`: C, D, E, I, J in Phase 1; F, G in Phase 2; A, B, H in Phase 3. This replaces the older order and "decide first" wording below.
+Re-checked on dev b0d6e4a (2026-12-31): A, B, C, D, E, F still true. G, H, I, J not re-checked.
 
 Note (2026-12-30): the owner reported item/inventory and Paper map bugs from real testing; they are listed in `HANDOFF.md` ("Owner-reported bugs") and should be planned before or alongside this audit, starting with item duplication.
 
