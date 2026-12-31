@@ -1,4 +1,4 @@
-# Update 125 (2026-12-31, Agent B): trash screen, built and tested off-server, NOT installed
+# Update 125 (2026-12-31, Agent B): trash screen, installed; owner reports all good (2026-12-31)
 - New owner-only Trash tab under Backups & Files: list, restore, delete forever (both ask first).
 - Delete messages on Files, Worlds and Servers now say items go to the trash for 7 days. Backups page explains safety copies.
 - Screen files rebuilt. No server code changed.

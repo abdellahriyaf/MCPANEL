@@ -22,3 +22,12 @@
 - Owner approved Fabric, Paper, Forge, NeoForge, Quilt runs. item-tests.sh extended (LOADERS).
 - Result: 31 PASS, 0 FAIL, 5 skipped (no such server, or NeoForge 1.20.1 not scripted). See docs/COMPATIBILITY-RESULTS.md.
 - Next for C: potions, enchants, moving items, ender chest, boxes (owner go-ahead needed).
+
+# Agent C (2026-12-31, review of u125 and trash code, commit 1531da6)
+- Passed: go vet, go test (Go 1.22, restic 0.16.4, amd64), eslint, vitest (105), build; rebuilt web/dist matches the committed one.
+- No blocking bug in Trash.svelte, api/trash.go or expired(). Owner installed u125: all good.
+- Checked on the server: the service may write to /srv/minecraft, and .mcpanel-trash there is private.
+- Limit found (reproduced in a test, does NOT affect this server): if ReadWritePaths lists only the server folder, moving to the trash fails ("invalid cross-device link"); nothing is lost.
+- Not tried: race tests, ARM64 test run.
+- Not approved yet: (1) Backups note: safety copies are cleared at the first normal backup after 30 days; (2) deploy/mcpanel.service.example and INSTALLATION.md: allow the folder above the server.
+- Minor, no change planned: the hourly purge and "Delete forever" hold the trash lock while removing large folders.
