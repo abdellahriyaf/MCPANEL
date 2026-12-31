@@ -27,7 +27,8 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 ## Current state
 - Installed and tested: Update 125 (trash screen). Owner reported all good (2026-12-31). Which of the four Update 123 bugs are fixed was not reported one by one.
 - Agent C reviewed u125, `api/trash.go` and `expired()`: no blocking bug. Notes in `coordination/agent-c.md`. Two small fixes there are NOT approved yet.
-- Update 126 (Agent D): cloud service on/off switches. Owner approved (2026-12-31), built and tested off-server, NOT installed. Needs Agent S review.
+- Installed and working: Update 126 (cloud service on/off switches). Owner reports they all work (2026-12-31). Agent S reviewed commit b0d6e4a: no blocking bug.
+- Next (owner request, 2026-12-31): show each cloud service with its own latest update. See `docs/AGENT-PLAN.md` > "Next task".
 - Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 

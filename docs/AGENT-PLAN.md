@@ -169,3 +169,14 @@ Write what you want here. A assigns each to one agent and one phase.
 **Agent B:** You are Agent B (Interface). Read `docs/AGENT-PLAN.md` and follow it. Start Phase 1: give me your plan and wait.
 
 **Agent C:** You are Agent C (World and Proof). Read `docs/AGENT-PLAN.md` and follow it. Start Phase 1: give me your plan and wait.
+
+## Next task: latest update for each cloud service (owner request, 2026-12-31)
+
+Goal: on Online backup, every connected service shows its name, on or off, when it was last updated successfully, and whether the latest try failed.
+
+- **Agent A (backend):** save per service: last successful upload time, last try time and result. Keep it after a restart. A failed or skipped try never moves the success time. No tokens or raw error text in it. Return it from `GET /api/cloud` and write the shape in `coordination/agent-a.md`. Also fix: if every service is switched off during an upload, do not report "done" or delay the next daily upload.
+- **Agent B (screens):** one line per service, readable on a phone. Show "Never" when there is no successful upload, and "Off" with the old date for a switched-off service. No `style="..."`.
+- **Agent C (proof):** test one service failing, one off, a restart, and disconnect then reconnect.
+- **Agent D (release):** release notes, install and rollback steps.
+
+Accept when: each service's date changes only after its own successful upload, and all checks in `CONTRIBUTING.md` pass.
