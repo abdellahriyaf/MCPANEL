@@ -37,7 +37,7 @@ func (s *Server) leftoverNames() []string {
 	}
 	entries, _ := os.ReadDir(s.Cfg.InstancesRoot)
 	for _, e := range entries {
-		if e.IsDir() && !s.used(filepath.Join(s.Cfg.InstancesRoot, e.Name())) {
+		if e.IsDir() && e.Name() != trashDir && !s.used(filepath.Join(s.Cfg.InstancesRoot, e.Name())) {
 			out = append(out, e.Name())
 		}
 	}
@@ -84,7 +84,7 @@ func (s *Server) deleteLeftover(w http.ResponseWriter, r *http.Request, c ctx) {
 	entries, _ := os.ReadDir(s.Cfg.InstancesRoot)
 	for _, e := range entries {
 		dir := filepath.Join(s.Cfg.InstancesRoot, e.Name())
-		if s.Cfg.InstancesRoot == "" || e.Name() != req.Name || !e.IsDir() {
+		if s.Cfg.InstancesRoot == "" || e.Name() != req.Name || e.Name() == trashDir || !e.IsDir() {
 			continue
 		}
 		for _, i := range append(append(s.Cfg.Instances[:0:0], s.Cfg.Instances...), s.managed...) {
@@ -94,12 +94,14 @@ func (s *Server) deleteLeftover(w http.ResponseWriter, r *http.Request, c ctx) {
 				return
 			}
 		}
-		if err := os.RemoveAll(dir); err != nil {
-			writeErr(w, 500, "some files could not be deleted: "+err.Error())
+		id, err := s.trashMove(dir, trashItem{Kind: "leftover", Name: e.Name(), By: c.User})
+		if err != nil {
+			s.Audit.Log(c.User, "files.cleanup", e.Name(), "failed", "")
+			writeErr(w, 409, trashFailed)
 			return
 		}
-		s.Audit.Log(c.User, "files.cleanup", e.Name(), "ok", "")
-		writeJSON(w, 200, map[string]bool{"ok": true})
+		s.Audit.Log(c.User, "files.cleanup", e.Name(), "ok", "trash="+id)
+		writeJSON(w, 200, map[string]any{"ok": true, "trashId": id})
 		return
 	}
 	writeErr(w, 404, "no such leftover folder")
@@ -143,12 +145,14 @@ func (s *Server) deleteWorld(w http.ResponseWriter, r *http.Request, c ctx) {
 		if st, err := os.Lstat(p); err != nil || !st.IsDir() {
 			break
 		}
-		if err := os.RemoveAll(p); err != nil {
-			writeErr(w, 500, "some files could not be deleted")
+		id, err := s.trashMove(p, trashItem{Kind: "world", Server: i.ID, Name: x.Name, Path: x.Name, By: c.User, dir: i.Dir})
+		if err != nil {
+			s.Audit.Log(c.User, "world.delete", i.ID+"/"+x.Name, "failed", "")
+			writeErr(w, 409, trashFailed)
 			return
 		}
-		s.Audit.Log(c.User, "world.delete", i.ID+"/"+x.Name, "ok", "")
-		writeJSON(w, 200, map[string]bool{"ok": true})
+		s.Audit.Log(c.User, "world.delete", i.ID+"/"+x.Name, "ok", "trash="+id)
+		writeJSON(w, 200, map[string]any{"ok": true, "trashId": id})
 		return
 	}
 	writeErr(w, 409, "only a world that is not active can be deleted")

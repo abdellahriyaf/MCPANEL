@@ -24,7 +24,7 @@ Written 27 December 2026, from a review of u116.
 
 ### Working together
 
-- No GitHub or Git. Only one agent works at a time, on the newest project archive, and hands back a new archive.
+- Start from the GitHub `dev` branch or the newest archive. Never change `main`, never push; hand back a TAR. Only one agent works at a time, in the order A, B, C, D.
 - Keep changes small.
 - Each agent keeps `coordination/agent-x.md` in the project: doing, done, blocked, needs from others.
 - Need a change in another agent's files? Write the request there. Do not edit them.
@@ -39,6 +39,8 @@ Run everything under "Required checks" in `CONTRIBUTING.md`. Go needs `gcc` and 
 ### Seeing the UI
 
 Use the Playwright plugin with a local dev panel (`make dev`, sample data only). Screenshot each changed screen at desktop width and at 390 px. Never point the browser at the live server.
+
+Agent D was added on 2026-12-30, fourth in order. Its job and files are not defined yet; ask the owner.
 
 ## 2. Phase 1: safety
 

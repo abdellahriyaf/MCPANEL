@@ -1,6 +1,6 @@
 # mcpanel handoff (the only current one)
 
-Last updated: 2026-12-30. Every AI agent follows this file. Where `docs/REVIEW-TASKS.md` disagrees, this file wins.
+Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-TASKS.md` disagrees, this file wins.
 
 ## How we work
 - Owner (a beginner) sees, tests, reviews, approves. Agent searches, reads, plans, codes, checks, explains.
@@ -10,7 +10,9 @@ Last updated: 2026-12-30. Every AI agent follows this file. Where `docs/REVIEW-T
 - After editing: what changed, checks run and results, click-by-click test, what was not tried.
 - Choices: give 2-3 simple options and recommend one.
 - Give upload and install commands together, saying which window to use and what to expect.
-- Each delivery: project archive (no node_modules or .git), updated `HANDOFF.md` and `RELEASE-NOTES.md`.
+- Each delivery: TAR archive (no node_modules or .git), updated `HANDOFF.md`, `RELEASE-NOTES.md` and your `coordination/agent-x.md`.
+- GitHub: https://github.com/abdellahriyaf/MCPANEL. Work starts from `dev`. Agents never change `main` and never push; the owner handles GitHub.
+- Four agents work one at a time, in order: A, B, C, D. Agent D's job is not defined yet.
 - Old documents go in `outdated/`. Never keep two current handoffs or task lists.
 
 ## Never break
@@ -19,11 +21,12 @@ Last updated: 2026-12-30. Every AI agent follows this file. Where `docs/REVIEW-T
 - No third-party Go modules and no npm runtime packages without owner approval.
 - No terminal, root file editor, public MCP or in-panel AI without approval (see `CONTRIBUTING.md`).
 - Never put passwords, keys or the server address in the project or chat.
-- The project is not kept on GitHub (owner, 2026-12-28). Do not add GitHub files, pull requests or Git steps. Work is passed on as a project archive.
+- Do not push, change `main` or open pull requests.
 - Back up before installing.
 
 ## Current state
-- Installed: Update 121 (owner, 2026-12-30). Update 122 is built and tested off-server (2026-12-30), not installed.
+- Installed and tested: Update 123 (owner, 2026-12-30). Which of the four bugs below are now fixed was not reported one by one.
+- Update 124 (Agent A, safety fixes) is built and tested off-server, NOT installed. It has no trash screen yet: Agent B builds it before the owner relies on the trash.
 - Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 
@@ -33,7 +36,7 @@ Phase 2: Agent A's backend work is done in Update 122 (central version check use
 While an online upload runs, manual backup and restore are refused.
 The "Phase 1" already done and tested is the older one in `docs/REVIEW-TASKS.md`.
 
-## Owner-reported bugs (2026-12-30, NOT fixed yet)
+## Owner-reported bugs (2026-12-30; changed in Update 123)
 Update 123 changes all four (details in `RELEASE-NOTES.md`); waiting for the owner's real-server test. The Paper map cause is unconfirmed: if terrain is still missing, get the folder named on the Map page and the list of `region` folders.
 
 Reported by the owner from real testing across versions and loaders. Exact versions, loaders, online/offline state, error texts and steps were not given yet: ask for them before fixing. Confirm with the owner which update is installed (u122 was delivered but not recorded as installed here).
@@ -54,7 +57,9 @@ Reported by the owner from real testing across versions and loaders. Exact versi
 ## Still open
 Safety:
 - Phase 1 fixes: owner approved; individual real-server test results were not recorded.
-- Files in the cloud folder `mcpanel-backup-removed` are never cleaned up automatically.
+- Files in the cloud folder `mcpanel-backup-removed` (and hidden B2 versions) are never cleaned up automatically.
+- B2 uses the fixed bucket name `mcpanel-backup`; B2 bucket names are shared by all users, so connecting may fail. Not tested.
+- Removing one mod or datapack is still permanent.
 
 Other (from earlier notes, not re-checked on 2026-12-28):
 - Live add-on for other Minecraft versions; 1.12 online splitting (1.12 moves untested on a real server).

@@ -3,11 +3,14 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,11 +39,69 @@ func (s *Server) limit(i config.Instance) int {
 	return i.BackupKeep
 }
 
-func (s *Server) retain(ctx context.Context, client *restic.Client, i config.Instance) error {
-	if n := s.limit(i); n >= 1 {
-		return client.KeepLast(ctx, n, serverTags(i)...)
+// Safety snapshots are taken before a restore or a mod install. The backup limits
+// never count or remove them; they are cleared once they are this old.
+const safetyKeep = 30 * 24 * time.Hour
+
+func isSafety(x restic.Snapshot) bool {
+	return slices.Contains(x.Tags, "pre-restore") || slices.Contains(x.Tags, "pre-mod-install")
+}
+
+// expired returns the snapshots to remove. With limit >= 1 the newest limit normal
+// backups stay. Otherwise the newest backup of each of the last daily days, weekly
+// weeks and monthly months stays, as restic counts them. Snapshots are grouped by
+// host and folder, also as restic does.
+func expired(list []restic.Snapshot, limit, daily, weekly, monthly int, now time.Time) []string {
+	list = slices.Clone(list)
+	slices.SortStableFunc(list, func(a, b restic.Snapshot) int { return b.Time.Compare(a.Time) })
+	groups := map[string][]restic.Snapshot{}
+	var out []string
+	for _, x := range list {
+		if isSafety(x) {
+			if now.Sub(x.Time) > safetyKeep {
+				out = append(out, x.ID)
+			}
+			continue
+		}
+		k := x.Hostname + "\x00" + strings.Join(x.Paths, "\x00")
+		groups[k] = append(groups[k], x)
 	}
-	return client.ApplyRetention(ctx, s.keep(i), s.Cfg.ResticKeepWeekly, s.Cfg.ResticKeepMonthly, serverTags(i)...)
+	periods := []func(time.Time) int{
+		func(t time.Time) int { return t.Year()*1000 + t.YearDay() },
+		func(t time.Time) int { y, w := t.ISOWeek(); return y*100 + w },
+		func(t time.Time) int { return t.Year()*100 + int(t.Month()) },
+	}
+	for _, g := range groups {
+		left := []int{daily, weekly, monthly}
+		last := []int{-1, -1, -1}
+		for n, x := range g {
+			keep := n < limit
+			if limit < 1 {
+				for p, period := range periods {
+					if v := period(x.Time); left[p] > 0 && (v != last[p] || n == len(g)-1) {
+						keep, last[p] = true, v
+						left[p]--
+					}
+				}
+			}
+			if !keep {
+				out = append(out, x.ID)
+			}
+		}
+	}
+	return out
+}
+
+func (s *Server) retain(ctx context.Context, client *restic.Client, i config.Instance) error {
+	limit, daily, weekly, monthly := s.limit(i), s.keep(i), s.Cfg.ResticKeepWeekly, s.Cfg.ResticKeepMonthly
+	if limit < 1 && (daily < 0 || weekly < 0 || monthly < 0 || daily+weekly+monthly == 0) {
+		return errors.New("retention must keep at least one snapshot")
+	}
+	list, err := client.Snapshots(ctx, serverTags(i)...)
+	if err != nil {
+		return err
+	}
+	return client.ForgetMany(ctx, expired(list, limit, daily, weekly, monthly, time.Now()))
 }
 
 // backupKeep saves the limit. Old backups are removed after the next backup, not now.

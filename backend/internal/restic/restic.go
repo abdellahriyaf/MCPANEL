@@ -288,18 +288,18 @@ func (c *Client) Forget(ctx context.Context, id string) error {
 	_, err := c.run(ctx, []string{"forget", id, "--prune"})
 	return err
 }
-func (c *Client) ApplyRetention(ctx context.Context, keepDaily, keepWeekly, keepMonthly int, tags ...string) error {
-	if keepDaily < 0 || keepWeekly < 0 || keepMonthly < 0 || keepDaily+keepWeekly+keepMonthly == 0 {
-		return errors.New("retention must keep at least one snapshot")
+
+// ForgetMany removes exactly these snapshots and prunes once.
+func (c *Client) ForgetMany(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
 	}
-	args := []string{"forget", "--prune", "--keep-daily", fmt.Sprint(keepDaily), "--keep-weekly", fmt.Sprint(keepWeekly), "--keep-monthly", fmt.Sprint(keepMonthly)}
-	for _, tag := range tags {
-		if !validTag(tag) {
-			return errors.New("invalid restic tag")
+	for _, id := range ids {
+		if !idPattern.MatchString(id) {
+			return errors.New("invalid snapshot id")
 		}
-		args = append(args, "--tag", tag)
 	}
-	_, err := c.run(ctx, args)
+	_, err := c.run(ctx, append(append([]string{"forget"}, ids...), "--prune"))
 	return err
 }
 func (c *Client) Check(ctx context.Context) error {
@@ -426,22 +426,6 @@ func (c *Client) Dump(ctx context.Context, id, dir string, w io.Writer) error {
 		return fmt.Errorf("restic dump failed: %w: %s", sanitizeExit(err), errorDetail(string(stderr.buf), c.cfg.Repository))
 	}
 	return nil
-}
-
-// KeepLast keeps exactly the newest n snapshots with these tags.
-func (c *Client) KeepLast(ctx context.Context, n int, tags ...string) error {
-	if n < 1 {
-		return errors.New("retention must keep at least one snapshot")
-	}
-	args := []string{"forget", "--prune", "--keep-last", fmt.Sprint(n)}
-	for _, tag := range tags {
-		if !validTag(tag) {
-			return errors.New("invalid restic tag")
-		}
-		args = append(args, "--tag", tag)
-	}
-	_, err := c.run(ctx, args)
-	return err
 }
 
 // linkStaysInside follows the symlink at root/rel one step at a time and reports

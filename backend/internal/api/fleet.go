@@ -345,24 +345,37 @@ func (s *Server) instDelete(w http.ResponseWriter, r *http.Request, c ctx) {
 	s.imu.Lock()
 	defer s.imu.Unlock()
 	next := []config.Instance{}
+	var record config.Instance
 	for _, x := range s.managed {
 		if x.ID != id {
 			next = append(next, x)
+		} else {
+			record = x
 		}
 	}
+	// Trash only a folder the panel made: exactly <instancesRoot>/<id>. It is moved
+	// first, so a failure leaves the server listed.
+	trashID := ""
+	if req.DeleteFiles && s.Cfg.InstancesRoot != "" && filepath.Clean(i.Dir) == filepath.Join(s.Cfg.InstancesRoot, id) {
+		got, err := s.trashMove(i.Dir, trashItem{Kind: "server", Server: id, Name: i.Name, By: c.User, Record: &record})
+		if err != nil {
+			s.Audit.Log(c.User, "instance.delete", id, "failed", "could not move files to the trash")
+			writeErr(w, 409, trashFailed)
+			return
+		}
+		trashID = got
+	}
 	if err := s.saveManaged(next); err != nil {
+		if trashID != "" {
+			s.trashUndo(trashID)
+		}
 		writeErr(w, 500, "could not save the server list")
 		return
 	}
 	s.managed = next
-	// Delete only a folder the panel made: exactly <instancesRoot>/<id>.
-	if req.DeleteFiles && s.Cfg.InstancesRoot != "" && filepath.Clean(i.Dir) == filepath.Join(s.Cfg.InstancesRoot, id) {
-		if err := os.RemoveAll(i.Dir); err != nil {
-			writeErr(w, 500, "removed from the panel, but some files could not be deleted; see Cleanup")
-			return
-		}
-		s.Audit.Log(c.User, "instance.delete", id, "ok", "files deleted")
-		writeJSON(w, 200, map[string]string{"note": "Server and its files were deleted."})
+	if trashID != "" {
+		s.Audit.Log(c.User, "instance.delete", id, "ok", "files trash="+trashID)
+		writeJSON(w, 200, map[string]any{"note": "Server removed. Its files are in the trash for 7 days.", "trashId": trashID})
 		return
 	}
 	s.Audit.Log(c.User, "instance.delete", id, "ok", "files kept on disk")

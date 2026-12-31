@@ -101,9 +101,9 @@ func cloudSection(name string, values map[string]string, obscure func(string) (s
 		}
 		lines = append(lines, field+" = "+v)
 	}
-	// Restic prune deletes old repository files. Without this, MEGA/B2 only hide
-	// them (trash or old versions), so the cloud copy would keep using space.
-	if name == "mega" || name == "b2" {
+	// Restic prune deletes old repository files. Without this, MEGA only moves
+	// them to its trash. B2 is left to hide them, so they can be recovered.
+	if name == "mega" {
 		lines = append(lines, "hard_delete = true")
 	}
 	return strings.Join(lines, "\n"), nil
@@ -648,11 +648,15 @@ func (s *Server) lockAndCheckRepo() (func(), error) {
 	return release, nil
 }
 
-// syncArgs keeps files the upload would delete in a dated cloud folder. B2 is
-// left out: it already keeps deleted files as old versions.
+// syncArgs keeps files the upload would delete. Other services move them to a dated
+// cloud folder. B2 hides them as old versions; a dated folder there would need a
+// second bucket. The flag also overrides "hard_delete = true" saved by earlier
+// updates.
 func (s *Server) syncArgs(repo, name string) []string {
 	args := []string{"--config", s.rcloneConf(), "sync", repo, name + ":mcpanel-backup", "--exclude", "locks/**", "--stats", "3s", "--stats-one-line", "-v"}
-	if name != "b2" {
+	if name == "b2" {
+		args = append(args, "--b2-hard-delete=false")
+	} else {
 		args = append(args, "--backup-dir", name+":mcpanel-backup-removed/"+time.Now().UTC().Format("2006-01-02"))
 	}
 	return args

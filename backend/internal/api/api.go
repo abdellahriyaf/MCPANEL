@@ -70,7 +70,7 @@ var perms = map[string]map[string]bool{
 }
 
 // Risk classification of operations. "high" requires explicit confirmation.
-var risk = map[string]string{"start": "low", "stop": "high", "restart": "high", "kill": "high", "world.switch": "high", "properties.write": "medium", "mods.install": "high", "mods.remove": "high", "backup.create": "low", "backup.restore": "high", "backup.delete": "high", "console.kick": "high", "console.high_risk": "high", "instance.delete": "high", "instance.create": "medium"}
+var risk = map[string]string{"start": "low", "stop": "high", "restart": "high", "kill": "high", "world.switch": "high", "properties.write": "medium", "mods.install": "high", "mods.remove": "high", "backup.create": "low", "backup.restore": "high", "backup.delete": "high", "console.kick": "high", "console.high_risk": "high", "instance.delete": "high", "instance.create": "medium", "trash.restore": "medium", "trash.delete": "high"}
 
 type ctx struct {
 	User string
@@ -176,6 +176,9 @@ func (s *Server) Handler() http.Handler {
 	m.HandleFunc("POST /api/instances", s.guard("config", s.instCreate))
 	m.HandleFunc("GET /api/versions", s.guard("config", s.versions))
 	m.HandleFunc("GET /api/instances/{id}/players/{uuid}/head", s.guard("read", s.head))
+	m.HandleFunc("GET /api/trash", s.guard("config", s.trashList))
+	m.HandleFunc("POST /api/trash/{id}/restore", s.guard("config", s.trashRestore))
+	m.HandleFunc("DELETE /api/trash/{id}", s.guard("config", s.trashDelete))
 	m.HandleFunc("GET /api/leftovers", s.guard("config", s.leftovers))
 	m.HandleFunc("POST /api/leftovers/delete", s.guard("config", s.deleteLeftover))
 	m.HandleFunc("POST /api/instances/{id}/rebuild", s.guard("config", s.rebuild))
@@ -363,6 +366,16 @@ func (s *Server) clientIP(r *http.Request) (string, error) {
 	return "", fmt.Errorf("X-Forwarded-For contains no untrusted client address")
 }
 
+// limitAddr is the address used for login limits. One IPv6 user normally holds a
+// whole /64, so it counts as one address.
+func limitAddr(ip string) string {
+	p := net.ParseIP(ip)
+	if p == nil || p.To4() != nil {
+		return ip
+	}
+	return p.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var req struct{ Username, Password, Code string }
 	if !sameOrigin(r) || !decode(w, r, &req) {
@@ -381,17 +394,27 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The short lock is per account and address, so a stranger cannot lock the owner out.
-	ku, ki := "u:"+strings.ToLower(username)+"|"+ip, "i:"+ip
+	addr := limitAddr(ip)
+	ku, ki := "u:"+strings.ToLower(username)+"|"+addr, "i:"+addr
 	// Wrong codes are also counted across addresses. Only someone who already knows the
 	// password can add to this, so it too cannot be used to lock out the owner.
 	kc := "c:" + strings.ToLower(username)
-	if s.Lim.Blocked(ku) || s.Lim.Blocked(ki) {
+	// Each attempt is counted before anything is checked: five per account and address,
+	// with a much looser per-address ceiling.
+	const perUser, perAddr = 5, 40
+	tooMany := func() {
 		writeErr(w, 429, "too many failed attempts; try again in a few minutes")
+	}
+	if !s.Lim.Take(ku, perUser, 5*time.Minute) {
+		tooMany()
+		return
+	}
+	if !s.Lim.Take(ki, perAddr, 5*time.Minute) {
+		s.Lim.Refund(ku, perUser)
+		tooMany()
 		return
 	}
 	fail := func(why string) {
-		s.Lim.Fail(ku)                        // five failures per account and address
-		s.Lim.FailWith(ki, 40, 5*time.Minute) // a much looser per-IP ceiling
 		s.Audit.Log(username, "login", "", "denied", why+" (client IP "+ip+")")
 		writeErr(w, 401, "incorrect username, password or code")
 	}
@@ -416,6 +439,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.needsMFA(u) {
 		// The password was right, so it is safe to say what is missing.
+		s.Lim.Refund(ku, perUser)
+		s.Lim.Refund(ki, perAddr)
 		s.Audit.Log(u.Name, "login", "", "denied", "owner account without authenticator (client IP "+ip+")")
 		writeErr(w, 403, "this owner account has no authenticator code yet. On the server, run mcpanel set-owner for this user, then sign in again.")
 		return
@@ -425,13 +450,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			fail("authenticator enabled without a secret")
 			return
 		}
-		if s.Lim.Blocked(kc) {
+		if !s.Lim.Take(kc, 20, 15*time.Minute) {
 			writeErr(w, 429, "too many wrong codes; try again in a few minutes")
 			return
 		}
 		step, valid := auth.MatchTOTPStep(u.TOTPSecret, req.Code, time.Now())
 		if !valid {
-			s.Lim.FailWith(kc, 20, 15*time.Minute)
 			fail("bad code")
 			return
 		}
@@ -447,6 +471,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Lim.Reset(ku)
 	s.Lim.Reset(kc)
+	s.Lim.Refund(ki, perAddr)
 	tok, sess, err := s.Sess.Create(u.Name, u.Role)
 	if err != nil {
 		writeErr(w, 500, "could not create login session")

@@ -17,7 +17,7 @@ func TestCloudSection(t *testing.T) {
 	if err != nil || strings.Contains(got, "secret") || !strings.Contains(got, "type = mega") || !strings.Contains(got, "hard_delete = true") {
 		t.Fatal(got, err)
 	}
-	if b2, err := cloudSection("b2", map[string]string{"account": "id", "key": "key"}, hide); err != nil || !strings.Contains(b2, "hard_delete = true") {
+	if b2, err := cloudSection("b2", map[string]string{"account": "id", "key": "key"}, hide); err != nil || strings.Contains(b2, "hard_delete") {
 		t.Fatal(b2, err)
 	}
 	if dr, err := cloudSection("dropbox", map[string]string{"token": "{}"}, hide); err != nil || strings.Contains(dr, "hard_delete") {

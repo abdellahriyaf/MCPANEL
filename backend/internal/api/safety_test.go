@@ -65,7 +65,7 @@ func TestSyncKeepsDeletedFiles(t *testing.T) {
 	if a := strings.Join(e.s.syncArgs("/r", "google"), " "); !strings.Contains(a, "--backup-dir google:mcpanel-backup-removed/") {
 		t.Fatal(a)
 	}
-	if a := strings.Join(e.s.syncArgs("/r", "b2"), " "); strings.Contains(a, "--backup-dir") {
+	if a := strings.Join(e.s.syncArgs("/r", "b2"), " "); strings.Contains(a, "--backup-dir") || !strings.Contains(a, "--b2-hard-delete=false") {
 		t.Fatal(a)
 	}
 }

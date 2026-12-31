@@ -2,7 +2,8 @@
 
 ## Change control
 
-- The project is not on GitHub. Changes are delivered as a project archive; the owner reviews and approves them.
+- The project is on GitHub (https://github.com/abdellahriyaf/MCPANEL). Start from `dev`. Agents never change `main` and never push.
+- Changes are delivered as a TAR archive (no `.git`, no `node_modules`); the owner reviews and approves them.
 - Keep changes small. Include tests and explain security effects and behaviour changes.
 - Preserve the standard-library-only Go module policy. SQLite remains cgo against the host `libsqlite3`; new runtime dependencies require a written rationale and explicit owner approval.
 - Never use real servers, production credentials, private keys, player data, or production backups for development or CI. Use synthetic fixtures or disposable test instances only.

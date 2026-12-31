@@ -124,6 +124,7 @@ func serve(args []string) error {
 	stop, cancelStop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancelStop()
 	go s.RunSchedules(stop)
+	go s.RunTrash(stop)
 	go s.RunHistory(stop)
 	go s.RunPerf(stop)
 	go s.RunEffectQueue(stop)

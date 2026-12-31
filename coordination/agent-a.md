@@ -39,3 +39,20 @@ Still open for A: read level.dat version, enchanted books on 1.12, Fabric 1.20.1
 - For C: bug 4 is in your worldmap/layout files (Paper region lookup); please also add these cases to the compatibility tests when versions are known.
 - For B: bug 3 may need a screen check (drag/drop vs buttons) once backend is checked; bug 1 may need lighter inventory polling.
 - For next A: start with bug 3 (duplication) and bug 2 (books); ask owner for the missing details before editing.
+
+# Agent A (2026-12-31): Update 124, safety fixes
+- Done: login limit, safety snapshot retention (30 days), 7-day trash, B2 keeps removed files, workflow docs.
+- Checks: go vet, go test, race tests (api in three parts), eslint, vitest 102, npm audit, npm build: all passed. `web/dist` not changed.
+- Not tried: real server, ARM64, real cloud accounts, B2 key or Object Lock steps.
+
+## For Agent B: trash screen (owner only, CSRF as usual)
+- `GET /api/trash` -> array, newest first: `{id, kind: "files"|"world"|"leftover"|"server", server, name, path, bytes, deletedAt, expiresAt, by}`
+- `POST /api/trash/{id}/restore` body `{"confirm":true}` -> `{"ok":true}`; 409 `{error}` when it cannot be restored (name taken, server running, folder missing).
+- `DELETE /api/trash/{id}` body `{"confirm":true}` -> `{"ok":true}` (permanent).
+- Without confirm: 409 `{code:"confirmation_required", risk}`.
+- Delete calls are unchanged; replies add `trashId` (world, leftover, server) or `trashIds` (files).
+- Change the wording that says deletion is permanent: `Files.svelte`, `Worlds.svelte`, `Servers.svelte`.
+- Backups page: say that safety copies are outside the limit and are cleared after 30 days.
+
+## For Agent C
+- Please review the trash path handling (`api/trash.go`) and `expired()` in `api/backupkeep.go`.

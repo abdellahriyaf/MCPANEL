@@ -53,13 +53,10 @@ func TestBackupSnapshotsRetentionAndDeleteArguments(t *testing.T) {
 	if _, err := c.Snapshots(context.Background(), "server:main"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.ApplyRetention(context.Background(), 7, 4, 12, "server:main"); err != nil {
-		t.Fatal(err)
-	}
 	if err := c.Forget(context.Background(), "abcdef012345"); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 4 || !strings.Contains(strings.Join(calls[2], " "), "--keep-daily 7") {
+	if len(calls) != 3 {
 		t.Fatalf("calls: %#v", calls)
 	}
 }

@@ -1,3 +1,12 @@
+# Update 124 (2026-12-31): safety fixes, built and tested off-server, NOT installed
+- Sign-in tries are counted before the password or code is checked. An IPv6 /64 counts as one address.
+- Backup limits never count or remove pre-restore and pre-mod-install snapshots. Those older than 30 days are cleared after the next normal backup; they can also be deleted on the Backups page.
+- Deleted worlds, files, leftover folders and servers go to a 7-day trash (`.mcpanel-trash` beside the server folder). If they cannot be moved there, nothing is deleted. There is NO trash screen yet.
+- B2: permanent delete is off (also for saved settings); removed files stay as hidden versions. See `docs/CLOUD-B2.md`.
+- Rolling back: the old program may list `.mcpanel-trash` as a leftover folder (do not delete it) and its limits can remove safety snapshots again.
+- Screen files unchanged. Not tried: real server, ARM64, real cloud accounts.
+Install: `make VERSION=u124 backend`, then `sudo sh scripts/install-u124.sh`; undo: `sudo sh scripts/rollback-u124.sh`.
+
 # Update 123 (2026-12-30): four owner-reported bugs, built and tested off-server, NOT installed
 - Online moves, splits and collects undo the new copy if the old slot cannot be changed. If that cannot be confirmed, the panel says to check for an extra copy (it never deletes the only copy).
 - A confirmed move leaves nothing on the mouse; late refreshes are ignored; no refresh while an item is held.

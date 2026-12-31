@@ -197,7 +197,7 @@ func (s *Server) saveFile(w http.ResponseWriter, r *http.Request, c ctx, i *conf
 	writeJSON(w, 200, map[string]any{"saved": true})
 }
 
-// deleteFiles permanently removes the named entries of one folder inside the server folder.
+// deleteFiles moves the named entries of one folder inside the server folder to the trash.
 func (s *Server) deleteFiles(w http.ResponseWriter, r *http.Request, c ctx) {
 	i := s.inst(w, r)
 	if i == nil {
@@ -239,20 +239,19 @@ func (s *Server) deleteFiles(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 400, "not a folder")
 		return
 	}
+	ids := []string{}
 	for n, name := range names {
 		p := dir.Name() + "/" + name
-		_, err := os.Lstat(p)
-		if err == nil {
-			// RemoveAll removes a link itself and never follows it.
-			err = os.RemoveAll(p)
-		}
 		target := filepath.Join(rel, name)
+		// A link is moved itself and never followed.
+		id, err := s.trashMove(p, trashItem{Kind: "files", Server: i.ID, Name: name, Path: target, By: c.User, dir: i.Dir})
 		if err != nil {
 			s.Audit.Log(c.User, "file.delete", i.ID, "failed", target)
-			writeErr(w, 403, fmt.Sprintf("deleted %d of %d; could not delete %s (missing, or the panel may not have permission)", n, len(names), name))
+			writeErr(w, 403, fmt.Sprintf("deleted %d of %d; could not move %s to the trash (missing, or the panel may not have permission)", n, len(names), name))
 			return
 		}
-		s.Audit.Log(c.User, "file.delete", i.ID, "ok", target)
+		s.Audit.Log(c.User, "file.delete", i.ID, "ok", target+" trash="+id)
+		ids = append(ids, id)
 	}
-	writeJSON(w, 200, map[string]any{"deleted": len(names)})
+	writeJSON(w, 200, map[string]any{"deleted": len(names), "trashIds": ids})
 }

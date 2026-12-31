@@ -325,6 +325,10 @@ func (l *Limiter) FailWith(k string, threshold int, duration time.Duration) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.failLocked(k, threshold, duration)
+}
+
+func (l *Limiter) failLocked(k string, threshold int, duration time.Duration) {
 	now := time.Now()
 	for key, entry := range l.m {
 		if now.Sub(entry.last) > 15*time.Minute && !now.Before(entry.until) {
@@ -353,4 +357,32 @@ func (l *Limiter) FailWith(k string, threshold int, duration time.Duration) {
 		r.n = 0
 	}
 }
+
+// Take counts an attempt before it is checked, so attempts sent at the same time
+// cannot all get through. It reports false when the key is locked. The attempt that
+// reaches the threshold is still allowed. Give it back with Refund if it was right.
+func (l *Limiter) Take(k string, threshold int, duration time.Duration) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if r := l.m[k]; r != nil && time.Now().Before(r.until) {
+		return false
+	}
+	l.failLocked(k, threshold, duration)
+	return true
+}
+
+// Refund removes one attempt counted by Take.
+func (l *Limiter) Refund(k string, threshold int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	r := l.m[k]
+	switch {
+	case r == nil:
+	case r.n > 0:
+		r.n--
+	case time.Now().Before(r.until):
+		r.n, r.until = threshold-1, time.Time{}
+	}
+}
+
 func (l *Limiter) Reset(k string) { l.mu.Lock(); delete(l.m, k); l.mu.Unlock() }
