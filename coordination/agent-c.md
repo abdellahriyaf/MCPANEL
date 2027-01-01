@@ -31,3 +31,22 @@
 - Not tried: race tests, ARM64 test run.
 - Not approved yet: (1) Backups note: safety copies are cleared at the first normal backup after 30 days; (2) deploy/mcpanel.service.example and INSTALLATION.md: allow the folder above the server.
 - Minor, no change planned: the hourly purge and "Delete forever" hold the trash lock while removing large folders.
+
+# Agent C (2027-01-01, Phase 1 review of A's backend and B's Cloud screen, commit 1662a71 base)
+- Review of `Cloud.svelte` / `Cloud.test.js`: no blocking bug. Matches A's `GET /api/cloud` contract (`services` keyed by connected service, `lastSuccess`/`lastTry`/`result`); missing or empty fields show `Never`; a failed/skipped try never hides the last success; unknown result values fall back to `Never`; all text is escaped, no `style=`, no secrets shown; owner-only server routes unchanged. Phone layout uses the existing `stack-sm` table (cards at 720px and below) with `data-label`s.
+  - Small wording change in `Cloud.svelte`: the note now explains what "Skipped" means (switched off before its turn in an upload) and that history survives restarts/disconnects. `Cloud.test.js` also checks the `Done` badge class.
+  - Minor, not blocking: `cloud-status.json` timestamps are not validated on read (A), so a hand-edited bad timestamp would show "Invalid Date"; the file is private and written by the panel.
+- WorldMap test flake fixed in `frontend/src/lib/WorldMap.svelte`: the three `setTimeout(() => URL.revokeObjectURL(a.href), 1000)` calls are now `URL.revokeObjectURL?.(a.href)`. In `WorldMap.test.js` the stubbed `URL` is removed before the 1-second timer fires, so the timer threw `TypeError: URL.revokeObjectURL is not a function` after the test file closed. Normal browsers have this function, so behaviour is unchanged; environments without it no longer throw. Full `vitest run` after the fix: 22 files, 109 tests, exit 0.
+- Native checks on the ARM64 Ubuntu 24.04 server (Go 1.22.2 linux/arm64, gcc 13.3, restic 0.16.4, source copied from this working tree to `~/mcpanel-p1bc-check`, no install, `/srv/minecraft` and the running panel untouched):
+  - `go vet ./...`: pass.
+  - `go test ./...`: all packages pass (`api` 86.4s; audit, auth, bridge, compat, config, curseforge, mc, mcversion, migration/crafty, modrinth, profiles, restic, store, svc all ok).
+  - `go test -race -count=1 ./internal/auth ./internal/store`: pass.
+  - `go test -race -count=1 ./internal/api`: run in three parts of 51 tests (same method as C's earlier turn), no data race reported.
+    - Part 1 (00): 384 s, 1 failure: `TestCloudUploadSkipsServiceSwitchedOffDuringRun` (`cloud.last not written ... no such file`). Cause: `cloudUpload` sets `cloudState.Running = false` before it writes the audit line and `cloud.last`, and the test helper `waitCloudIdle` only waited for `CloudJobRunning()` to turn false. Test timing bug, not a product failure; normal `go test` passed only because the write usually wins the race.
+    - Fix (test only, `cloud_status_test.go`): `waitCloudIdle` now also calls `s.WaitCloudJobs()` so it waits for the upload goroutine itself.
+    - Part 2 (01): 516 s, ok. Part 3 (02): 398 s, ok.
+    - With the fixed helper: `go test -race -count=1 -run 'TestCloudUpload|TestCloudStatus|TestCloudGet' ./internal/api` passed (46 s); normal run of the same tests passed (11.7 s); `gofmt -l` clean; `go vet ./internal/api` pass.
+  - Note for A (minor, not blocking, not changed by C): in `api/cloud.go` the upload goroutine clears `cloudState.Running` before the audit line and `cloud.last` write. Moving that status change after the write (or writing `cloud.last` before clearing Running) would make "not running" mean fully finished and stop a new upload being claimed during that tail.
+  - Server temp copy `~/mcpanel-p1bc-check` and helper files removed after the checks; `/srv/minecraft` and the running panel were not touched.
+- Frontend checks here (Windows, Node v26.15.1): eslint exit 0; `vitest run` 22 files / 109 tests exit 0; `npm audit --omit=dev` 0 vulnerabilities exit 0; `vite build` exit 0, `web/dist` rebuilt (`index-Cxfpa5FD.js`).
+- Not tried: real browser/phone, real cloud accounts, installing the update.

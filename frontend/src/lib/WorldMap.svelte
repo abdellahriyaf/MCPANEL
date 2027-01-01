@@ -48,7 +48,7 @@
       if (!blob) throw new Error('The picture could not be made.');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `chunks-${dim}.png`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setTimeout(() => URL.revokeObjectURL?.(a.href), 1000);
       if (missing) notice = `${missing} areas are missing from the picture.`;
     } catch (e) { notice = e.message; }
     exporting = false;
@@ -71,7 +71,7 @@
       const blob = await res.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `chunks-${dim}.zip`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setTimeout(() => URL.revokeObjectURL?.(a.href), 1000);
       const miss = Number(res.headers.get('X-Chunks-Missing') || 0);
       notice = miss ? `Chunks exported, but ${miss} selected ${miss === 1 ? 'chunk was' : 'chunks were'} not found in the world files.` : 'Chunks exported as a zip of region files.';
       noticeOk = true;
@@ -203,7 +203,7 @@
       if (!blob) throw new Error('The picture could not be made.');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `map-${dim}${biomes ? '-biomes' : level === null ? '' : `-y${level}`}.png`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      setTimeout(() => URL.revokeObjectURL?.(a.href), 1000);
       if (missing) notice = `The picture was saved, but ${missing} of ${cells.length} areas are missing from it.`;
     } catch (e) { notice = e.message; }
     exporting = false;

@@ -18,6 +18,14 @@
   };
   const nameOf = (id) => services.find((s) => s[0] === id)?.[1] || id;
   const fmt = (t) => (t ? new Date(t).toLocaleString() : '');
+  // Latest try for one service. A failed or skipped try never hides the last success.
+  function tryState(st) {
+    if (!st || !st.lastTry || !st.result) return null;
+    if (st.result === 'ok') return { word: 'Done', tone: 'accent' };
+    if (st.result === 'failed') return { word: 'Failed', tone: 'bad' };
+    if (st.result === 'skipped') return { word: 'Skipped', tone: 'warn' };
+    return null;
+  }
   let appId = '', appSecret = '', info = null, pick = '', values = {}, err = '', ok = '', busy = false, ask = null, leave = '';
   async function load() { try { info = await api('GET', '/api/cloud'); } catch (e) { err = e.message; } }
   async function run(fn) { busy = true; err = ''; ok = ''; try { await fn(); await load(); } catch (e) { err = e.message; } finally { busy = false; } }
@@ -74,8 +82,23 @@
   {#if info?.switchError}<p class="err" role="alert">The upload switches could not be read, so nothing is uploaded.</p>
   {:else if info?.connected.length}
     <p>Upload to:</p>
-    {#each info.connected as c}<div class="row"><label><input type="checkbox" checked={!off.includes(c)} disabled={busy} on:change={(e) => setOn(c, e.currentTarget.checked)}> {nameOf(c)}</label></div>{/each}
-    <p class="mute">A switched-off service keeps its existing copy, which gets older. You can still restore from it.</p>
+    <div class="mc-card table-wrap"><table class="mc-table stack-sm">
+      <thead><tr><th>Service</th><th>Uploads</th><th>Last success</th><th>Last try</th></tr></thead>
+      <tbody>
+      {#each info.connected as c}
+        {@const st = info.services?.[c]}
+        {@const on = !off.includes(c)}
+        {@const last = tryState(st)}
+        <tr>
+          <td data-label="Service"><b>{nameOf(c)}</b></td>
+          <td data-label="Uploads"><label class="row"><input type="checkbox" checked={on} disabled={busy} aria-label={`Upload to ${nameOf(c)}`} on:change={(e) => setOn(c, e.currentTarget.checked)}> {on ? 'On' : 'Off'}</label></td>
+          <td data-label="Last success">{st?.lastSuccess ? fmt(st.lastSuccess) : 'Never'}</td>
+          <td data-label="Last try">{#if last}<span><span class="mc-badge {last.tone}">{last.word}</span> <span class="mute">{fmt(st.lastTry)}</span></span>{:else}Never{/if}</td>
+        </tr>
+      {/each}
+      </tbody>
+    </table></div>
+    <p class="mute">A switched-off service keeps its existing copy, which gets older. You can still restore from it. "Skipped" means the service was switched off before its turn in an upload. History is kept when the panel restarts or a service is disconnected.</p>
     {#if !anyOn}<p class="err" role="alert">All services are switched off. Nothing is being uploaded.</p>{/if}
   {/if}
   {#if info?.connected.length}<p><button class="primary" disabled={busy || active || !info.installed || !anyOn} on:click={upload}>{info.status.running ? 'Uploading…' : 'Upload now'}</button></p>{/if}

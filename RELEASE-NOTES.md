@@ -1,3 +1,9 @@
+# Phase 1 screen (2027-01-01, Agent B): per-service cloud upload history; NOT installed
+- Online backup: the "Upload to" list is now a table with one line per connected service: its upload switch (On/Off), last successful upload (or "Never"), and latest try (Done, Failed, Skipped, or Never, with the time). A failed or skipped try never hides the last success. On phones each service becomes a card.
+- Needs the Phase 1 backend (Agent A) for the history; without it every service shows Never. Screen files rebuilt; no server code changed.
+- Map: the save/export cleanup timer no longer throws in test or browser-like environments without `URL.revokeObjectURL` (it was the cause of the occasional WorldMap test error). No visible change in normal browsers.
+- Checks: eslint, vitest (22 files, 109 tests), npm audit 0, vite build; on the Linux ARM64 server `go vet ./...`, `go test ./...` and the race tests for `auth`, `store` and `api` (api in three parts) all passed after fixing a test-helper timing flake in `cloud_status_test.go`; details in `coordination/agent-c.md`. Not tried: real browser (desktop or phone), real cloud accounts, real server install, ARM64 install.
+
 # Phase 1 backend (2026-12-31, Agent A): cloud upload history and small safety fixes; NOT installed
 - Cloud: `GET /api/cloud` now includes `services` for every connected service, each with `lastSuccess`, `lastTry` and `result` (`ok`, `failed`, `skipped`, or empty if never tried). It is saved as `cloud-status.json` in the panel data folder, so it survives restarts, disconnects and reconnects. A failed or skipped try never changes `lastSuccess`; no tokens or raw errors are stored.
 - An upload reports `nothing was uploaded: every service was switched off` when every service was switched off before its turn, and does not write `cloud.last`, so the next daily upload is not delayed. The overall result is `ok` only when at least one service was uploaded and none failed.

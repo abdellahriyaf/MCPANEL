@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { render, screen, fireEvent, within } from '@testing-library/svelte';
 
 vi.mock('../api.js', async (orig) => ({ ...(await orig()), api: vi.fn() }));
 import { api } from '../api.js';
@@ -46,9 +46,42 @@ describe('Cloud', () => {
   it('switches uploads off per service', async () => {
     api.mockImplementation(async (m, p, b) => (b ? { ok: true } : { ...cloud, off: ['mega'] }));
     render(Cloud, { inst: { id: 's1', state: 'inactive' } });
-    expect(await screen.findByRole('checkbox', { name: 'MEGA' })).not.toBeChecked();
-    await fireEvent.click(screen.getByRole('checkbox', { name: 'Google Drive' }));
+    expect(await screen.findByRole('checkbox', { name: 'Upload to MEGA' })).not.toBeChecked();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Upload to Google Drive' }));
     await vi.waitFor(() => expect(api).toHaveBeenCalledWith('POST', '/api/cloud/enabled', { provider: 'google', enabled: false }));
+  });
+
+  it('shows on or off, last success and latest try for each connected service', async () => {
+    const okAt = '2026-12-31T09:00:00Z';
+    const services = {
+      google: { lastSuccess: '2026-12-30T09:00:00Z', lastTry: okAt, result: 'ok' },
+      mega: { lastSuccess: '2026-12-29T08:00:00Z', lastTry: okAt, result: 'failed' }
+    };
+    api.mockResolvedValue({ ...cloud, off: ['mega'], services });
+    render(Cloud, { inst: { id: 's1', state: 'inactive' } });
+    const mega = (await screen.findByRole('checkbox', { name: 'Upload to MEGA' })).closest('tr');
+    expect(within(mega).getByText('Off')).toBeInTheDocument();
+    expect(within(mega).getByText(new Date(services.mega.lastSuccess).toLocaleString())).toBeInTheDocument();
+    expect(within(mega).getByText('Failed')).toHaveClass('bad');
+    expect(within(mega).getByText(new Date(okAt).toLocaleString())).toBeInTheDocument();
+    const google = screen.getByRole('checkbox', { name: 'Upload to Google Drive' }).closest('tr');
+    expect(within(google).getByText('On')).toBeInTheDocument();
+    expect(within(google).getByText(new Date(services.google.lastSuccess).toLocaleString())).toBeInTheDocument();
+    expect(within(google).getByText('Done')).toHaveClass('accent');
+    expect(within(google).queryByText('Failed')).not.toBeInTheDocument();
+  });
+
+  it('shows Never for a service without history and Skipped for a switched-off try', async () => {
+    const skippedAt = '2026-12-31T10:00:00Z';
+    const services = { mega: { lastSuccess: '', lastTry: skippedAt, result: 'skipped' } };
+    api.mockResolvedValue({ ...cloud, connected: ['mega', 'dropbox'], off: ['mega'], services });
+    render(Cloud, { inst: { id: 's1', state: 'inactive' } });
+    const mega = (await screen.findByRole('checkbox', { name: 'Upload to MEGA' })).closest('tr');
+    expect(within(mega).getByText('Never')).toBeInTheDocument();
+    expect(within(mega).getByText('Skipped')).toHaveClass('warn');
+    expect(within(mega).getByText(new Date(skippedAt).toLocaleString())).toBeInTheDocument();
+    const dropbox = screen.getByRole('checkbox', { name: 'Upload to Dropbox' }).closest('tr');
+    expect(within(dropbox).getAllByText('Never')).toHaveLength(2);
   });
 
   it('blocks upload when everything is off', async () => {

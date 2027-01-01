@@ -71,6 +71,10 @@ func waitCloudIdle(t *testing.T, s *Server) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	// CloudJobRunning turns false just before the job writes its audit line and
+	// cloud.last. Wait for the job goroutine itself so checks right after this
+	// helper are not racing it (seen under -race).
+	s.WaitCloudJobs()
 }
 
 func TestCloudUploadRecordsEachServiceAndSurvivesRestart(t *testing.T) {
