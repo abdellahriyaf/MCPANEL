@@ -2,11 +2,14 @@ package api
 
 import (
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"mcpanel/internal/mc"
 )
 
 const maxLog = 5 << 20
@@ -46,15 +49,24 @@ func (s *Server) logFile(w http.ResponseWriter, r *http.Request, _ ctx) {
 		writeJSON(w, 200, map[string]any{"files": names})
 		return
 	}
-	p, ok := inside(i.Dir, filepath.Join("logs", filepath.Base(name)))
-	st, err := os.Stat(p)
-	if !ok || err != nil || !st.Mode().IsRegular() || !(strings.HasSuffix(name, ".log") || strings.HasSuffix(name, ".log.gz")) {
+	if !(strings.HasSuffix(name, ".log") || strings.HasSuffix(name, ".log.gz")) || strings.ContainsAny(name, "/\\") || filepath.Base(name) != name {
 		writeErr(w, 404, "log not found")
 		return
 	}
-	f, err := os.Open(p)
+	// Open once without following a swapped-in symlink; the opened handle is
+	// what is checked and read, so the path cannot change in between.
+	f, st, err := mc.OpenInside(i.Dir, filepath.Join("logs", filepath.Base(name)), os.O_RDONLY)
 	if err != nil {
-		writeErr(w, 403, "the panel cannot read this log")
+		if errors.Is(err, os.ErrPermission) {
+			writeErr(w, 403, "the panel cannot read this log")
+		} else {
+			writeErr(w, 404, "log not found")
+		}
+		return
+	}
+	if !st.Mode().IsRegular() {
+		f.Close()
+		writeErr(w, 404, "log not found")
 		return
 	}
 	defer f.Close()

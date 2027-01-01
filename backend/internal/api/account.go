@@ -39,6 +39,7 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 403, "the current password is wrong")
 		return
 	}
+	var save func() error
 	switch req.Action {
 	case "password":
 		if len(req.New) < 12 || len(req.New) > 1024 {
@@ -50,7 +51,7 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, c ctx) {
 			writeErr(w, 422, err.Error())
 			return
 		}
-		u.PassHash = hash
+		save = func() error { return s.Store.SetPassword(u.Name, hash) }
 	case "totp-start":
 		if u.TOTPEnabled {
 			writeErr(w, 409, "two-step login is already on")
@@ -69,22 +70,16 @@ func (s *Server) accountSave(w http.ResponseWriter, r *http.Request, c ctx) {
 			return
 		}
 		pendingTOTP.Delete(u.Name)
-		u.TOTPSecret, u.TOTPEnabled = secret, true
+		save = func() error { return s.Store.SetTOTP(u.Name, secret, true) }
 	case "totp-off":
-		u.TOTPSecret, u.TOTPEnabled = "", false
+		save = func() error { return s.Store.SetTOTP(u.Name, "", false) }
 	default:
 		writeErr(w, 400, "unknown action")
 		return
 	}
-	if err := s.Store.Put(u); err != nil {
+	if err := save(); err != nil {
 		writeErr(w, 500, "could not save the account")
 		return
-	}
-	if req.Action == "totp-confirm" || req.Action == "totp-off" {
-		if err := s.Store.ResetTOTPStep(u.Name); err != nil {
-			writeErr(w, 500, "could not save the account")
-			return
-		}
 	}
 	s.Audit.Log(c.User, "account."+req.Action, u.Name, "ok", "")
 	writeJSON(w, 200, map[string]bool{"signedOut": true})

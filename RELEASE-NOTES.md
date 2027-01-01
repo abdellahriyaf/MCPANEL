@@ -1,3 +1,13 @@
+# Phase 1 backend (2026-12-31, Agent A): cloud upload history and small safety fixes; NOT installed
+- Cloud: `GET /api/cloud` now includes `services` for every connected service, each with `lastSuccess`, `lastTry` and `result` (`ok`, `failed`, `skipped`, or empty if never tried). It is saved as `cloud-status.json` in the panel data folder, so it survives restarts, disconnects and reconnects. A failed or skipped try never changes `lastSuccess`; no tokens or raw errors are stored.
+- An upload reports `nothing was uploaded: every service was switched off` when every service was switched off before its turn, and does not write `cloud.last`, so the next daily upload is not delayed. The overall result is `ok` only when at least one service was uploaded and none failed.
+- Settings: `rclone.conf` and `oauth.json` share one lock; read errors or damaged content fail instead of counting as empty; writes use a unique private temporary file and keep the old settings if sign-in or the folder check fails.
+- Accounts: password, two-step login and staff edits update only their own fields instead of writing the whole account back.
+- Logs: a requested log is opened once inside the server's `logs` folder, so a swapped symlink or a path name cannot be read.
+- Pack rollback now reports any newly copied files it could not remove, including the file whose copy failed.
+- File-operation errors in rebuild, mod, console and inventory actions are logged and answered in plain words instead of raw paths.
+- Checks passed here: `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./...`, `go build ./...`, compile-only `go test -c` for `internal/api` and `internal/store`; frontend `npm ci`, `npx eslint .`, `npx vitest run` (22 files, 107 tests), `npm audit --omit=dev` (0 vulnerabilities) and `npm run build` (regenerated `web/dist` identically). NOT run here: native `go test ./...` and `go test -race ./internal/api ./internal/auth ./internal/store` (Windows host without cgo/SQLite), real server or cloud accounts, ARM64.
+
 # Update 126 (2026-12-31, Agent D): choose which cloud services get uploads; NOT installed yet
 - Online backup: an on/off box per connected service. All on by default. Applies to daily and manual uploads.
 - A switched-off service keeps its copy (it gets older) and can still be restored from.

@@ -55,19 +55,15 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 422, err.Error())
 		return
 	}
-	u := store.User{Name: req.Name, PassHash: hash, Role: req.Role, TOTPSecret: old.TOTPSecret, TOTPEnabled: old.TOTPEnabled}
-	if req.ResetTwo {
-		u.TOTPSecret, u.TOTPEnabled = "", false
+	if exists {
+		// Update only this form's fields; a concurrent two-step login change is kept.
+		err = s.Store.UpdateStaffUser(req.Name, req.Role, hash, req.ResetTwo)
+	} else {
+		err = s.Store.Put(store.User{Name: req.Name, PassHash: hash, Role: req.Role})
 	}
-	if err := s.Store.Put(u); err != nil {
+	if err != nil {
 		writeErr(w, 422, "use a name of letters, digits, dot, dash or underscore")
 		return
-	}
-	if req.ResetTwo {
-		if err := s.Store.ResetTOTPStep(u.Name); err != nil {
-			writeErr(w, 500, "could not save the account")
-			return
-		}
 	}
 	s.Audit.Log(c.User, "user.save", req.Name, "ok", req.Role)
 	writeJSON(w, 200, map[string]bool{"ok": true})

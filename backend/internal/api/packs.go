@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path"
@@ -194,55 +195,91 @@ func (s *Server) modpackInstall(w http.ResponseWriter, r *http.Request, c ctx) {
 	if !ok {
 		return
 	}
-	added, kept := []string{}, 0
+	added, addedRel, kept := []string{}, []string{}, 0
 	for _, rel := range staged {
 		target := rel
 		if rest, isData := strings.CutPrefix(rel, "datapacks/"); isData {
 			target = path.Join(filepath.ToSlash(datapackDir(i.Dir)), rest)
 		}
 		dst, err := mc.SafeJoin(i.Dir, target)
+		leftover := false
 		if err == nil {
 			if _, statErr := os.Lstat(dst); statErr == nil {
 				kept++
 				continue
 			}
-			err = copyNew(filepath.Join(stage, "out", rel), dst)
+			leftover, err = copyNew(filepath.Join(stage, "out", rel), dst)
 		}
 		if err != nil {
-			for _, p := range added {
-				_ = os.Remove(p)
+			left := rollbackAdded(added, addedRel)
+			if leftover {
+				left = append(left, rel)
 			}
-			s.Audit.Log(c.User, "mods.install", i.ID, "failed", "modpack "+req.Project)
-			writeErr(w, 500, "could not write "+rel+"; the new files were removed")
+			detail := "modpack " + req.Project
+			if len(left) > 0 {
+				detail += "; left behind: " + strings.Join(left, ", ")
+			}
+			s.Audit.Log(c.User, "mods.install", i.ID, "failed", detail)
+			writeErr(w, 500, rollbackMessage(rel, left))
 			return
 		}
-		added = append(added, dst)
+		added, addedRel = append(added, dst), append(addedRel, target)
 	}
 	s.Audit.Log(c.User, "mods.install", i.ID, "ok", "modpack "+req.Project+" ("+strconv.Itoa(len(added))+" files, safety backup "+backup+")")
 	writeJSON(w, 201, map[string]any{"added": len(added), "kept": kept, "skipped": skipped, "preInstallBackup": backup})
 }
 
-func copyNew(src, dst string) error {
+// rollbackAdded removes files copied by this request. It returns the names of
+// files that could not be removed and are left behind, never ignoring that error.
+func rollbackAdded(added, names []string) []string {
+	left := []string{}
+	for i, p := range added {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			log.Printf("pack rollback: could not remove %s: %v", p, err)
+			name := p
+			if i < len(names) {
+				name = names[i]
+			}
+			left = append(left, name)
+		}
+	}
+	return left
+}
+
+// rollbackMessage says plainly which new files were removed and which remain.
+func rollbackMessage(rel string, left []string) string {
+	if len(left) == 0 {
+		return "could not write " + rel + "; the new files were removed"
+	}
+	return "could not write " + rel + "; these new files were left behind: " + strings.Join(left, ", ")
+}
+
+// copyNew copies one new file without replacing an existing one. When a failed
+// copy cannot be removed, leftover is true so the caller reports that file too.
+func copyNew(src, dst string) (leftover bool, err error) {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
+		return false, err
 	}
 	in, err := os.Open(src)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer in.Close()
 	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
-		return err
+		return false, err
 	}
 	_, err = io.Copy(out, in)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
-		_ = os.Remove(dst)
+		if rerr := os.Remove(dst); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+			log.Printf("pack rollback: could not remove %s: %v", dst, rerr)
+			return true, err
+		}
 	}
-	return err
+	return false, err
 }
 
 // stagePack downloads a pack into stage/out and returns the relative paths found there.

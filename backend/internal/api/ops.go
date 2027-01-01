@@ -460,7 +460,7 @@ func (s *Server) modInstall(w http.ResponseWriter, r *http.Request, c ctx) {
 	applyErr := error(nil)
 	if req.Replace != "" {
 		if err := mc.ToggleJar(i.Dir, targetDir, req.Replace); err != nil {
-			writeErr(w, 409, "could not set the old file aside: "+err.Error())
+			writeErr(w, 409, plainFileError(err, "could not set the old mod file aside; nothing was changed"))
 			return
 		}
 	}
@@ -542,7 +542,7 @@ func (s *Server) modRemove(w http.ResponseWriter, r *http.Request, c ctx) {
 		return
 	}
 	if err := mc.RemoveJarFrom(i.Dir, targetDir, req.Name); err != nil {
-		writeErr(w, 422, err.Error())
+		writeErr(w, 422, plainFileError(err, "could not remove the mod file; check that the panel can write to the mods folder"))
 		return
 	}
 	s.Audit.Log(c.User, "mods.remove", i.ID, "ok", req.Name)
@@ -697,7 +697,7 @@ func (s *Server) inventory(w http.ResponseWriter, r *http.Request, c ctx) {
 		iv, err = mc.ReadInventory(i.Dir, r.PathValue("uuid"))
 	}
 	if err != nil {
-		writeErr(w, 404, err.Error())
+		writeErr(w, 404, plainFileError(err, "could not read this player's saved data"))
 		return
 	}
 	s.Audit.Log(c.User, "inventory.view", i.ID, "ok", r.PathValue("uuid"))
@@ -780,7 +780,7 @@ func (s *Server) console(w http.ResponseWriter, r *http.Request, c ctx) {
 	}
 	if err := send(*i, line); err != nil {
 		s.Audit.Log(c.User, "console", i.ID, "failed", logged)
-		writeErr(w, 502, err.Error())
+		writeErr(w, 502, plainFileError(err, "could not send the command to the server"))
 		return
 	}
 	s.Audit.Log(c.User, "console", i.ID, "ok", logged)
@@ -917,7 +917,7 @@ func (s *Server) setSlot(w http.ResponseWriter, r *http.Request, c ctx) {
 				err = checkArmorMove(iv, *req.From, req.To)
 			}
 			if err != nil {
-				writeErr(w, 409, err.Error())
+				writeErr(w, 409, plainFileError(err, "could not read this player's inventory; nothing was changed"))
 				return
 			}
 		}
@@ -951,7 +951,7 @@ func (s *Server) setSlot(w http.ResponseWriter, r *http.Request, c ctx) {
 	}
 	if err != nil {
 		s.Audit.Log(c.User, "inventory.edit", i.ID, "error", uuid)
-		writeErr(w, 409, err.Error())
+		writeErr(w, 409, plainFileError(err, "could not save the player's inventory; nothing was changed"))
 		return
 	}
 	s.Audit.Log(c.User, "inventory.edit", i.ID, "ok", uuid)
@@ -994,7 +994,7 @@ func (s *Server) modToggle(w http.ResponseWriter, r *http.Request, c ctx) {
 		return
 	}
 	if err := mc.ToggleJar(i.Dir, targetDir, req.Name); err != nil {
-		writeErr(w, 422, err.Error())
+		writeErr(w, 422, plainFileError(err, "could not rename the mod file; check that the panel can write to the mods folder"))
 		return
 	}
 	s.Audit.Log(c.User, "mods.toggle", i.ID, "ok", req.Name)

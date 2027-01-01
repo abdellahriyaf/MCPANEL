@@ -50,12 +50,7 @@ func (s *Server) setCloudOff(name string, off bool) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.cloudOffFile() + ".new"
-	_ = os.Remove(tmp)
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.cloudOffFile())
+	return writePrivateFile(s.cloudOffFile(), b)
 }
 
 func (s *Server) cloudSwitch(w http.ResponseWriter, r *http.Request, c ctx) {

@@ -394,6 +394,97 @@ func (s *Store) Put(u User) error {
 	return nil
 }
 
+// staffRole validates a staff or viewer account and returns the columns stored
+// for it. Owners are managed only with the server command.
+func staffRole(role string) (string, bool, bool) {
+	if role == "staff" {
+		return "viewer", true, true
+	}
+	if role == "viewer" {
+		return "viewer", false, true
+	}
+	return "", false, false
+}
+
+// updateUserRow runs one targeted UPDATE for an existing non-owner account,
+// then signs that account out in the same transaction. It never rewrites
+// columns the caller did not change.
+func (s *Store) updateUserRow(name, query string, args ...any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.db.exec("BEGIN IMMEDIATE;"); err != nil {
+		return err
+	}
+	err := s.db.execArgs(query, args...)
+	if err == nil {
+		var n int64
+		n, err = s.db.queryInt("SELECT changes()")
+		if err == nil && n == 0 {
+			err = errors.New("no such account")
+		}
+	}
+	if err == nil {
+		err = s.db.execArgs("DELETE FROM sessions WHERE user_name=?", name)
+	}
+	if err != nil {
+		_ = s.db.exec("ROLLBACK;")
+		return err
+	}
+	if err := s.db.exec("COMMIT;"); err != nil {
+		_ = s.db.exec("ROLLBACK;")
+		return err
+	}
+	return nil
+}
+
+// SetPassword changes only the password of an existing account (owner
+// included). Its role, authenticator and other fields are left as they are.
+func (s *Store) SetPassword(name, passHash string) error {
+	if !usernamePattern.MatchString(name) || passHash == "" {
+		return errors.New("invalid user")
+	}
+	return s.updateUserRow(name,
+		"UPDATE users SET pass_hash=?, updated_at=? WHERE name=?",
+		passHash, time.Now().UTC().Format(time.RFC3339Nano), name)
+}
+
+// SetTOTP changes only the authenticator fields of an existing account (owner
+// included) and forgets used login codes. Password and role are left as they are.
+func (s *Store) SetTOTP(name, secret string, enabled bool) error {
+	if !usernamePattern.MatchString(name) || (enabled && secret == "") {
+		return errors.New("invalid user")
+	}
+	sealed, err := s.sealTOTPSecret(secret)
+	if err != nil {
+		return err
+	}
+	return s.updateUserRow(name,
+		"UPDATE users SET totp_secret=?, totp_enabled=?, last_totp_step=-1, updated_at=? WHERE name=?",
+		sealed, boolInt(enabled), time.Now().UTC().Format(time.RFC3339Nano), name)
+}
+
+// UpdateStaffUser changes the password and role of an existing staff or viewer
+// account. It clears the authenticator only when resetTOTP is true, so an
+// unrelated change cannot erase two-step login.
+func (s *Store) UpdateStaffUser(name, role, passHash string, resetTOTP bool) error {
+	if !usernamePattern.MatchString(name) || passHash == "" {
+		return errors.New("invalid user")
+	}
+	storedRole, staff, ok := staffRole(role)
+	if !ok {
+		return errors.New("invalid user")
+	}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if resetTOTP {
+		return s.updateUserRow(name,
+			"UPDATE users SET pass_hash=?, role=?, staff=?, totp_secret='', totp_enabled=0, last_totp_step=-1, updated_at=? WHERE name=? AND role!='owner'",
+			passHash, storedRole, boolInt(staff), now, name)
+	}
+	return s.updateUserRow(name,
+		"UPDATE users SET pass_hash=?, role=?, staff=?, updated_at=? WHERE name=? AND role!='owner'",
+		passHash, storedRole, boolInt(staff), now, name)
+}
+
 // DeleteUser removes a user and their sessions. The last owner cannot be deleted.
 func (s *Store) DeleteUser(name string) error {
 	u, ok := s.Get(name)

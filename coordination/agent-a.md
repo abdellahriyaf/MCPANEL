@@ -56,3 +56,24 @@ Still open for A: read level.dat version, enchanted books on 1.12, Fabric 1.20.1
 
 ## For Agent C
 - Please review the trash path handling (`api/trash.go`) and `expired()` in `api/backupkeep.go`.
+
+# Agent A (2026-12-31, Phase 1 backend: cloud status + fixes C, D, E, I, J)
+- Done (not installed; archive `turn-p1-a.tar`; deleted files: none):
+  - Per-service cloud upload history saved in `cloud-status.json` (mode 0600, atomic write) with only `lastSuccess`, `lastTry`, `result`. Survives restart and disconnect/reconnect; failed/skipped tries keep `lastSuccess`.
+  - Upload outcomes recorded per service (`ok`, `failed`, `skipped`); repository/switch read errors mark the current and remaining services failed. `cloudUploadResult` never returns `ok` with zero sent; all-off during a run reports `nothing was uploaded: every service was switched off` and does not write `cloud.last`, so the next daily upload is not delayed. Pre-start all-off still refuses before claiming a job.
+  - C: `logfile.go` validates the name/suffix and opens once with `mc.OpenInside`; non-regular files/symlinks outside are 404, permission errors 403.
+  - D: `cloudSettingsMu` locks read-modify-write and rollback for `rclone.conf` and `oauth.json`; missing files mean none, read/damaged content is an error; `writePrivateFile` uses a unique 0600 temp, syncs and renames; failed open restores previous section; `oauthAppsLocked` rejects damaged JSON.
+  - E: `store.go` targeted updates `SetPassword`, `SetTOTP`, `UpdateStaffUser` (transactional UPDATE + `SELECT changes()` check + session delete); `account.go`/`users.go` use them and no longer write whole user records.
+  - I: `rollbackAdded`/`rollbackMessage` report new files left behind; `copyNew` reports its own failed cleanup; both modpack paths include leftovers in the reply and audit detail.
+  - J: rebuild/mod/console/inventory file errors go through `plainFileError` (raw `*fs.PathError`/`*os.LinkError`/`*os.SyscallError` logged, plain reply); `nbtedit.go` wraps its open error so the API can hide raw paths; rebuild rollback failures have distinct plain messages.
+- Checks run here:
+  - `gofmt` clean; `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./...` exit 0; `GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build ./...` exit 0; `go test -c ./internal/api` and `go test -c ./internal/store` (Linux/amd64, CGO off) compile exit 0.
+  - Earlier in this turn, a throwaway wasm+Node copy passed `TestPackRollbackReportsFilesLeftBehind`, `TestPlainFileErrorHidesRawFileErrors`, `TestCloudReadErrorsAreNotTreatedAsEmpty`, `TestOAuthSettingsReadErrorsAndPrivateSave`, `TestCloudUploadResultNeverOkWhenNothingSent`, `TestCloudStatusRecordKeepsLastSuccessAndRejectsDamage`. Final edits were only vetted/compiled.
+  - Frontend (unchanged): `npm ci` exit 0 (used temp Node v26.15.1; Node 22 npm was missing node-gyp), `npx eslint .` exit 0, `npx vitest run` 22 files / 107 tests passed, `npm audit --omit=dev` 0 vulnerabilities exit 0, `npm run build` exit 0 and regenerated `backend/internal/web/dist` with no diff.
+- NOT run here: native `go test ./...` and `go test -race ./internal/api ./internal/auth ./internal/store` (Windows host, no cgo/SQLite or Linux runtime); these need Agent C/D on Linux. Not tried: real server, real cloud accounts, ARM64, browser.
+- For B (`GET /api/cloud` addition):
+  - `services` is an object keyed by each currently connected service (same names as `connected`; unconnected services are omitted even though history is kept on disk for reconnect).
+  - Each value is always `{"lastSuccess":"","lastTry":"","result":""}` with empty strings when never tried. Timestamps are RFC3339 UTC (`Z`); `result` is `"ok"`, `"failed"`, `"skipped"`, or `""`.
+  - `lastSuccess` moves only for `ok`; `lastTry` moves for every recorded try. `skipped` means the service was switched off during an upload before its turn. There is no separate older-failure timestamp: show the latest failed/skipped try from `lastTry` + `result`; show `Never` when `lastSuccess` is empty.
+  - `GET /api/cloud` returns 500 if `rclone.conf` or `cloud-status.json` is unreadable/damaged.
+- For C: please review the changes and tests (`cloud_status_test.go`, `cloud_config_test.go`, `api_fixes_test.go`, `store/users_update_test.go`), run native `go test ./...` and the required race tests on Linux, and cover one failing + one off service, restart, disconnect/reconnect and each fix. Added tests include an all-off-mid-run upload (no `cloud.last`) and disconnect/reconnect history retention.

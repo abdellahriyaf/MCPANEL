@@ -38,8 +38,11 @@ var cloudKinds = map[string]cloudKind{
 }
 
 var (
-	cloudMu    sync.Mutex
-	cloudState struct {
+	cloudMu sync.Mutex
+	// cloudSettingsMu serializes read-modify-write changes to rclone.conf and
+	// oauth.json, so one save cannot overwrite another.
+	cloudSettingsMu sync.Mutex
+	cloudState      struct {
 		Running         bool     `json:"running"`
 		Result          string   `json:"result"`
 		At              string   `json:"at"`
@@ -55,30 +58,62 @@ var (
 
 func (s *Server) rcloneConf() string { return filepath.Join(s.Cfg.DataDir, "rclone.conf") }
 
-// cloudRead returns the saved sections of rclone.conf by name.
-func (s *Server) cloudRead() map[string]string {
-	b, _ := os.ReadFile(s.rcloneConf())
+// cloudReadLocked returns the saved sections of rclone.conf by name. A missing
+// file means no service is connected; any other read problem is an error, never
+// treated as "no settings". The caller holds cloudSettingsMu.
+func (s *Server) cloudReadLocked() (map[string]string, error) {
+	b, err := os.ReadFile(s.rcloneConf())
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]string{}
+	sawSection := false
 	for _, part := range strings.Split(string(b), "\n[") {
 		name, body, ok := strings.Cut(strings.TrimPrefix(part, "["), "]\n")
-		if ok && cloudKinds[name].Type != "" {
+		if !ok {
+			continue
+		}
+		sawSection = true
+		if cloudKinds[name].Type != "" {
 			out[name] = strings.TrimSpace(body)
 		}
 	}
-	return out
+	if len(out) == 0 && !sawSection && strings.TrimSpace(string(b)) != "" {
+		return nil, errors.New("the saved cloud settings are damaged")
+	}
+	return out, nil
+}
+
+func (s *Server) cloudRead() (map[string]string, error) {
+	cloudSettingsMu.Lock()
+	defer cloudSettingsMu.Unlock()
+	return s.cloudReadLocked()
+}
+
+// cloudWriteLocked replaces rclone.conf through a unique temporary file. The
+// caller holds cloudSettingsMu.
+func (s *Server) cloudWriteLocked(sections map[string]string) error {
+	names := make([]string, 0, len(sections))
+	for name := range sections {
+		if cloudKinds[name].Type != "" {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	for _, name := range names {
+		b.WriteString("[" + name + "]\n" + sections[name] + "\n\n")
+	}
+	return writePrivateFile(s.rcloneConf(), []byte(b.String()))
 }
 
 func (s *Server) cloudWrite(sections map[string]string) error {
-	var b strings.Builder
-	for name, body := range sections {
-		b.WriteString("[" + name + "]\n" + body + "\n\n")
-	}
-	tmp := s.rcloneConf() + ".new"
-	_ = os.Remove(tmp)
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.rcloneConf())
+	cloudSettingsMu.Lock()
+	defer cloudSettingsMu.Unlock()
+	return s.cloudWriteLocked(sections)
 }
 
 // cloudSection builds one rclone section. Values with line breaks are refused.
@@ -110,16 +145,28 @@ func cloudSection(name string, values map[string]string, obscure func(string) (s
 }
 
 func (s *Server) cloudGet(w http.ResponseWriter, _ *http.Request, _ ctx) {
+	sections, err := s.cloudRead()
+	if err != nil {
+		log.Printf("cloud settings: %v", err)
+		writeErr(w, 500, "could not read the saved cloud settings")
+		return
+	}
 	names := []string{}
-	for n := range s.cloudRead() {
+	for n := range sections {
 		names = append(names, n)
 	}
 	sort.Strings(names)
+	services, err := s.cloudStatusFor(names)
+	if err != nil {
+		log.Printf("cloud upload history: %v", err)
+		writeErr(w, 500, "could not read the cloud upload history")
+		return
+	}
 	_, missing := exec.LookPath("rclone")
 	off, offErr := s.cloudOff()
 	cloudMu.Lock()
 	defer cloudMu.Unlock()
-	writeJSON(w, 200, map[string]any{"connected": names, "off": off, "switchError": offErr != nil, "installed": missing == nil, "status": cloudState})
+	writeJSON(w, 200, map[string]any{"connected": names, "off": off, "switchError": offErr != nil, "installed": missing == nil, "status": cloudState, "services": services})
 }
 
 // cloudOpen creates the backup folder when needed (Backblaze B2 needs its bucket
@@ -152,14 +199,26 @@ func (s *Server) cloudSave(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 403, "only the owner can connect cloud services")
 		return
 	}
-	sections := s.cloudRead()
-	if req.Remove {
-		delete(sections, req.Provider)
-	} else {
+	if !req.Remove {
 		if _, err := exec.LookPath("rclone"); err != nil {
 			writeErr(w, 503, "rclone is not installed on the server")
 			return
 		}
+	}
+	// One lock covers the read, the change, the write and any rollback, so two
+	// saves cannot lose each other's changes.
+	cloudSettingsMu.Lock()
+	defer cloudSettingsMu.Unlock()
+	sections, err := s.cloudReadLocked()
+	if err != nil {
+		log.Printf("cloud settings: %v", err)
+		writeErr(w, 500, "could not read the saved cloud settings; nothing was changed")
+		return
+	}
+	old, hadOld := sections[req.Provider]
+	if req.Remove {
+		delete(sections, req.Provider)
+	} else {
 		body, err := cloudSection(req.Provider, req.Values, func(v string) (string, error) {
 			cmd := exec.CommandContext(r.Context(), "rclone", "obscure", "-")
 			cmd.Stdin = strings.NewReader(v)
@@ -172,7 +231,8 @@ func (s *Server) cloudSave(w http.ResponseWriter, r *http.Request, c ctx) {
 		}
 		sections[req.Provider] = body
 	}
-	if err := s.cloudWrite(sections); err != nil {
+	if err := s.cloudWriteLocked(sections); err != nil {
+		log.Printf("cloud settings: save: %v", err)
 		writeErr(w, 500, "could not save the settings")
 		return
 	}
@@ -180,8 +240,16 @@ func (s *Server) cloudSave(w http.ResponseWriter, r *http.Request, c ctx) {
 		check, cancel := context.WithTimeout(r.Context(), time.Minute)
 		defer cancel()
 		if err := s.cloudOpen(check, req.Provider); err != nil {
-			delete(sections, req.Provider)
-			_ = s.cloudWrite(sections)
+			if hadOld {
+				sections[req.Provider] = old
+			} else {
+				delete(sections, req.Provider)
+			}
+			if rerr := s.cloudWriteLocked(sections); rerr != nil {
+				log.Printf("cloud settings: rollback: %v", rerr)
+				writeErr(w, 500, "could not undo the saved cloud settings; check the panel data folder")
+				return
+			}
 			if strings.HasPrefix(err.Error(), "this rclone build") {
 				writeErr(w, 422, err.Error())
 			} else {
@@ -297,11 +365,35 @@ func (s *Server) CloudJobRunning() bool {
 // Call BeginShutdown first so no new job can start while waiting.
 func (s *Server) WaitCloudJobs() { s.cloudJobs.Wait() }
 
+// cloudUploadResult turns the per-service outcomes of one upload into the
+// overall message. It never says "ok" when no service actually received data,
+// so a run skipped because every service was switched off is not reported done.
+func cloudUploadResult(repoErr error, failed []string, sent, skipped int) string {
+	if repoErr != nil {
+		return "upload cancelled: " + repoErr.Error()
+	}
+	if len(failed) > 0 {
+		return "upload failed: " + strings.Join(failed, ", ")
+	}
+	if sent == 0 {
+		if skipped > 0 {
+			return "nothing was uploaded: every service was switched off"
+		}
+		return "nothing was uploaded"
+	}
+	return "ok"
+}
+
 // cloudUpload mirrors the repository to every connected service that is switched
 // on, in the background.
 func (s *Server) cloudUpload() error {
+	sections, err := s.cloudRead()
+	if err != nil {
+		log.Printf("cloud settings: %v", err)
+		return errors.New("the saved cloud settings could not be read; nothing was uploaded")
+	}
 	names := []string{}
-	for n := range s.cloudRead() {
+	for n := range sections {
 		names = append(names, n)
 	}
 	slices.Sort(names)
@@ -327,31 +419,55 @@ func (s *Server) cloudUpload() error {
 		defer s.cloudJobs.Done()
 		result := "ok"
 		var failed []string
+		sent, skipped := 0, 0
 		var repoErr error
+		mark := func(name, outcome string) {
+			if err := s.recordCloudStatus(name, outcome, time.Now().UTC()); err != nil {
+				log.Printf("cloud upload history for %s: %v", name, err)
+			}
+			switch outcome {
+			case cloudResultOK:
+				sent++
+			case cloudResultFailed:
+				failed = append(failed, name)
+			case cloudResultSkipped:
+				skipped++
+			}
+		}
 		release, err := s.lockAndCheckRepo()
 		if err != nil {
 			repoErr = err
 		} else {
 			defer release()
 		}
-		for _, name := range names {
+		for at, name := range names {
 			if repoErr != nil {
+				for _, rest := range names[at:] {
+					mark(rest, cloudResultFailed)
+				}
 				break
 			}
 			// Re-check before each sync: the local disk may have been unmounted
 			// or emptied while an earlier service was uploading.
 			if err := checkBackupRepo(repo, true); err != nil {
 				repoErr = err
-				failed = append(failed, name)
-				continue
+				for _, rest := range names[at:] {
+					mark(rest, cloudResultFailed)
+				}
+				break
 			}
 			// The owner may have switched this service off during the upload.
 			now, err := s.cloudOff()
 			if err != nil {
-				failed = append(failed, name)
-				continue
+				repoErr = errors.New("the upload switches could not be read; nothing more was uploaded")
+				for _, rest := range names[at:] {
+					mark(rest, cloudResultFailed)
+				}
+				break
 			}
 			if slices.Contains(now, name) {
+				// A skipped service keeps its last successful upload time.
+				mark(name, cloudResultSkipped)
 				continue
 			}
 			c, cancel := context.WithTimeout(context.Background(), 12*time.Hour)
@@ -361,9 +477,12 @@ func (s *Server) cloudUpload() error {
 			if err == nil {
 				if err := checkBackupRepo(repo, true); err != nil {
 					repoErr = err
-					failed = append(failed, name)
+					mark(name, cloudResultFailed)
 					cancel()
-					continue
+					for _, rest := range names[at+1:] {
+						mark(rest, cloudResultFailed)
+					}
+					break
 				}
 				cmd = exec.CommandContext(c, "rclone", s.syncArgs(repo, name)...)
 			}
@@ -388,14 +507,12 @@ func (s *Server) cloudUpload() error {
 				if rerr := checkBackupRepo(repo, true); rerr != nil {
 					repoErr = rerr
 				}
-				failed = append(failed, name)
+				mark(name, cloudResultFailed)
+			} else {
+				mark(name, cloudResultOK)
 			}
 		}
-		if repoErr != nil {
-			result = "upload cancelled: " + repoErr.Error()
-		} else if len(failed) > 0 {
-			result = "upload failed: " + strings.Join(failed, ", ")
-		}
+		result = cloudUploadResult(repoErr, failed, sent, skipped)
 		setProgress("", 0, 0)
 		cloudMu.Lock()
 		cloudState.Running, cloudState.Result, cloudState.At = false, result, time.Now().UTC().Format(time.RFC3339)
@@ -454,7 +571,13 @@ func (s *Server) cloudRestore(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 422, "unknown cloud service")
 		return
 	}
-	if _, ok := s.cloudRead()[req.Provider]; !ok {
+	sections, err := s.cloudRead()
+	if err != nil {
+		log.Printf("cloud settings: %v", err)
+		writeErr(w, 500, "could not read the saved cloud settings")
+		return
+	}
+	if _, ok := sections[req.Provider]; !ok {
 		writeErr(w, 422, "connect this cloud service first")
 		return
 	}

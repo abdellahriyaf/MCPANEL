@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -440,7 +441,7 @@ func rewrite(dir, uuid, backupDir string, change func(*tag) error) error {
 		if errors.Is(err, os.ErrPermission) {
 			return errors.New("the panel cannot write this player file (permission denied); the playerdata files need group write for the panel (see docs/SYSTEMD.md)")
 		}
-		return errors.New("the panel may not write this player file: " + err.Error())
+		return fmt.Errorf("the panel may not write this player file: %w", err)
 	}
 	_, err = w.Write(packed.Bytes())
 	if err == nil {

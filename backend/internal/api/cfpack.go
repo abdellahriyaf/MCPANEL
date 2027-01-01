@@ -97,23 +97,25 @@ func (s *Server) cfModpack(w http.ResponseWriter, r *http.Request, c ctx, i conf
 	if !ok {
 		return
 	}
-	added := []string{}
+	added, addedRel := []string{}, []string{}
 	for _, rel := range rels {
 		dst, err := mc.SafeJoin(i.Dir, rel)
+		leftover := false
 		if err == nil {
 			if _, statErr := os.Lstat(dst); statErr == nil {
 				continue
 			}
-			err = copyNew(filepath.Join(out, rel), dst)
+			leftover, err = copyNew(filepath.Join(out, rel), dst)
 		}
 		if err != nil {
-			for _, p := range added {
-				_ = os.Remove(p)
+			left := rollbackAdded(added, addedRel)
+			if leftover {
+				left = append(left, rel)
 			}
-			writeErr(w, 500, "could not write "+rel+"; the new files were removed")
+			writeErr(w, 500, rollbackMessage(rel, left))
 			return
 		}
-		added = append(added, dst)
+		added, addedRel = append(added, dst), append(addedRel, rel)
 	}
 	s.Audit.Log(c.User, "mods.install", i.ID, "ok", "CurseForge modpack "+strconv.Itoa(id)+", safety backup "+backup)
 	note := strconv.Itoa(len(added)) + " modpack files"

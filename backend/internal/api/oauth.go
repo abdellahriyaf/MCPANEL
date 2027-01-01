@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -43,12 +44,22 @@ var (
 	oauthPending = map[string]oauthWait{}
 )
 
-func (s *Server) oauthApps() map[string]oauthApp {
+// oauthAppsLocked reads the saved app keys. A missing file means none are saved;
+// any other read or parse problem is an error so saved keys are never replaced
+// with an empty set. The caller holds cloudSettingsMu.
+func (s *Server) oauthAppsLocked() (map[string]oauthApp, error) {
 	out := map[string]oauthApp{}
-	if b, err := os.ReadFile(filepath.Join(s.Cfg.DataDir, "oauth.json")); err == nil {
-		_ = json.Unmarshal(b, &out)
+	b, err := os.ReadFile(filepath.Join(s.Cfg.DataDir, "oauth.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
 	}
-	return out
+	if err != nil {
+		return nil, err
+	}
+	if len(strings.TrimSpace(string(b))) == 0 || json.Unmarshal(b, &out) != nil || out == nil {
+		return nil, errors.New("the saved sign-in settings are damaged")
+	}
+	return out, nil
 }
 
 func oneLine(v string) bool { return v != "" && len(v) < 500 && !strings.ContainsAny(v, " \r\n\t\x00") }
@@ -73,18 +84,31 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 422, "open the panel with its https:// address first")
 		return
 	}
-	apps := s.oauthApps()
+	cloudSettingsMu.Lock()
+	apps, err := s.oauthAppsLocked()
+	if err != nil {
+		cloudSettingsMu.Unlock()
+		log.Printf("sign-in settings: %v", err)
+		writeErr(w, 500, "could not read the saved sign-in settings; nothing was changed")
+		return
+	}
 	app := apps[req.Provider]
 	if req.ID != "" || req.Secret != "" {
 		app = oauthApp{strings.TrimSpace(req.ID), strings.TrimSpace(req.Secret)}
 	}
 	if !oneLine(app.ID) || !oneLine(app.Secret) {
+		cloudSettingsMu.Unlock()
 		writeErr(w, 422, "enter the client ID and secret of your app")
 		return
 	}
 	apps[req.Provider] = app
-	b, _ := json.Marshal(apps)
-	if err := os.WriteFile(filepath.Join(s.Cfg.DataDir, "oauth.json"), b, 0o600); err != nil {
+	b, err := json.Marshal(apps)
+	if err == nil {
+		err = writePrivateFile(filepath.Join(s.Cfg.DataDir, "oauth.json"), b)
+	}
+	cloudSettingsMu.Unlock()
+	if err != nil {
+		log.Printf("sign-in settings: save: %v", err)
 		writeErr(w, 500, "could not save the settings")
 		return
 	}
@@ -173,21 +197,47 @@ func (s *Server) oauthBack(w http.ResponseWriter, r *http.Request) {
 			if p == "google" {
 				lines = append(lines, "scope = drive.file")
 			}
-			sections := s.cloudRead()
-			sections[p] = strings.Join(lines, "\n")
-			if err = s.cloudWrite(sections); err == nil {
+			// Hold the settings lock through the read, write and rollback so a
+			// concurrent save cannot be overwritten or lost.
+			cloudSettingsMu.Lock()
+			sections, rerr := s.cloudReadLocked()
+			var old string
+			var hadOld bool
+			if rerr == nil {
+				old, hadOld = sections[p]
+				sections[p] = strings.Join(lines, "\n")
+				rerr = s.cloudWriteLocked(sections)
+			}
+			if rerr == nil {
 				check, cancel := context.WithTimeout(r.Context(), time.Minute)
 				err = s.cloudOpen(check, p)
 				cancel()
-				if err != nil {
-					// Do not keep details that cannot read and write the backup folder.
-					delete(sections, p)
-					_ = s.cloudWrite(sections)
-					message = "Sign-in worked, but the mcpanel-backup folder could not be opened. Check the app permissions and try again."
+			} else {
+				err = rerr
+			}
+			if err != nil {
+				// Do not keep details that cannot read and write the backup folder.
+				if rerr == nil {
+					if hadOld {
+						sections[p] = old
+					} else {
+						delete(sections, p)
+					}
+					if werr := s.cloudWriteLocked(sections); werr != nil {
+						log.Printf("cloud settings: rollback: %v", werr)
+						message = "Sign-in worked, but the cloud settings could not be saved or undone. Check the panel data folder and try again."
+					} else {
+						message = "Sign-in worked, but the mcpanel-backup folder could not be opened. Check the app permissions and try again."
+					}
 				} else {
-					message = "Connected. You can close this tab and go back to the panel."
-					s.Audit.Log(wait.user, "cloud.save", p, "ok", "oauth")
+					log.Printf("cloud settings: %v", err)
+					message = "Sign-in worked, but the cloud settings could not be saved. Check the panel data folder and try again."
 				}
+				cloudSettingsMu.Unlock()
+			} else {
+				cloudSettingsMu.Unlock()
+				message = "Connected. You can close this tab and go back to the panel."
+				s.Audit.Log(wait.user, "cloud.save", p, "ok", "oauth")
 			}
 		}
 	}

@@ -2,6 +2,7 @@ package api
 
 import (
 	"io/fs"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -198,8 +199,9 @@ func (s *Server) rebuild(w http.ResponseWriter, r *http.Request, c ctx) {
 		got, err = chooseJava(got, req.Install.Java)
 	}
 	if err != nil {
+		log.Printf("rebuild %s: prepare: %v", id, err)
 		got.cleanup()
-		writeErr(w, 502, err.Error())
+		writeErr(w, 502, plainFileError(err, "could not prepare the server download; nothing was changed"))
 		return
 	}
 	defer got.cleanup()
@@ -226,7 +228,8 @@ func (s *Server) rebuild(w http.ResponseWriter, r *http.Request, c ctx) {
 	}
 	old := n.Dir + ".old-" + time.Now().Format("20060102-150405.000")
 	if err := os.Rename(n.Dir, old); err != nil {
-		writeErr(w, 500, "could not set the old server folder aside")
+		log.Printf("rebuild %s: move old folder: %v", id, err)
+		writeErr(w, 500, "could not set the old server folder aside; nothing was changed")
 		return
 	}
 	next := append(s.managed[:0:0], s.managed...)
@@ -236,8 +239,15 @@ func (s *Server) rebuild(w http.ResponseWriter, r *http.Request, c ctx) {
 		err = s.saveManaged(next)
 	}
 	if err != nil {
-		_ = os.RemoveAll(n.Dir) // created by this request
-		_ = os.Rename(old, n.Dir)
+		log.Printf("rebuild %s: write new files: %v", id, err)
+		if rerr := os.RemoveAll(n.Dir); rerr != nil { // created by this request
+			log.Printf("rebuild %s: remove new folder: %v", id, rerr)
+		}
+		if rerr := os.Rename(old, n.Dir); rerr != nil {
+			log.Printf("rebuild %s: put old folder back: %v", id, rerr)
+			writeErr(w, 500, "could not rebuild, and the old server folder could not be put back; check the server folder before starting it")
+			return
+		}
 		writeErr(w, 500, "could not rebuild; the old server was put back")
 		return
 	}

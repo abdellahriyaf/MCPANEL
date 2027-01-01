@@ -25,6 +25,7 @@ Last updated: 2026-12-31. Every AI agent follows this file. Where `docs/REVIEW-T
 - Back up before installing.
 
 ## Current state
+- Phase 1 backend (Agent A, 2026-12-31, `turn-p1-a.tar`): per-service cloud upload history plus fixes C, D, E, I, J are ready for Agents B and C; NOT installed. Linux `go vet`, `go build` and test compilation passed; native Go tests/race were not run on A's Windows host (no cgo/SQLite). Frontend checks passed unchanged. Agent C/D need to run native tests on Linux.
 - Installed and tested: Update 125 (trash screen). Owner reported all good (2026-12-31). Which of the four Update 123 bugs are fixed was not reported one by one.
 - Agent C reviewed u125, `api/trash.go` and `expired()`: no blocking bug. Notes in `coordination/agent-c.md`. Two small fixes there are NOT approved yet.
 - Installed and working: Update 126 (cloud service on/off switches). Owner reports they all work (2026-12-31). Agent S reviewed commit b0d6e4a: no blocking bug.
