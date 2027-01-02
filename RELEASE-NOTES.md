@@ -1,4 +1,5 @@
-# Update 129 (2027-01-02, Agent C): inventory controls; NOT installed
+# Update 129 (2027-01-02, Agent C): inventory controls; installed, owner reports all good (2027-01-02)
+- u129 includes u127 and u128, so the Phase 1 and Phase 2 entries below are installed too, although their headings record the earlier state. Individual test items were not reported.
 - Left click picks up again; dragging moves without spreading; messages no longer push the slots down.
 - Middle click copies a full stack (owner only; items with extra data are refused).
 - Shift+click and dropping onto a part-filled stack only ask for what fits.
