@@ -39,3 +39,15 @@
 - Not tried: real browser (desktop or phone), real cloud accounts, real server, ARM64, installing the update. The screen needs Agent A's Phase 1 backend (`services` in `GET /api/cloud`) to show real history.
 - For C: review `Cloud.svelte` and `Cloud.test.js`; run the required native Go tests/race on Linux (still pending from A's Phase 1 turn); the `WorldMap.test.js` timer flake above is in map test files.
 - For D: install/rollback scripts and documents for Phase 1 are still yours. `GET /api/cloud` returns 500 with `could not read the cloud upload history` when the history file is unreadable; the screen shows that message.
+
+# Agent B: Phase 2 screen side (2027-01-02, based on dev e539ee7)
+Done (not installed):
+- A refused or failed move now re-reads the inventory (Players and Inventory pages), and the message stays. Before, the screen kept the old slots and the reply was wiped by the next refresh.
+- Items given from the list wait for the running change; "Working…" shows while one runs. The message is now above the slots.
+- Slow inventory: slots no longer wait for the item pictures; the 5-second refresh never overlaps itself (on a server slower than 5 s every answer was thrown away); pictures re-checked every 30 s, not every 5 s. Late answers are dropped on the Inventory page.
+- Map: no code change; export and load refusals already show the server's text (read in code, not tried in a browser).
+- Tests: `PlayersInv.test.js` (2). web/dist rebuilt.
+Checks (Linux amd64, root): gofmt, go vet, go test ./..., race auth, store and all 157 api tests (in small groups), eslint, vitest 111, npm audit 0, npm build: passed. restic is not installed here, so tests that need it did not run for real.
+Not tried: browser, phone, real server or player, ARM64. Owner's bug details (versions, loaders) still not given; slow RCON itself is backend.
+For C: review; on a real server move, split, collect and give with the inventory open, including during a backup.
+Owner request, later: choose which cloud services receive uploads.

@@ -1,6 +1,6 @@
 # mcpanel handoff (the only current one)
 
-Last updated: 2027-01-01. Every AI agent follows this file. Where `docs/REVIEW-TASKS.md` disagrees, this file wins.
+Last updated: 2027-01-02.
 
 ## How we work
 - Owner (a beginner) sees, tests, reviews, approves. Agent searches, reads, plans, codes, checks, explains.
@@ -25,6 +25,7 @@ Last updated: 2027-01-01. Every AI agent follows this file. Where `docs/REVIEW-T
 - Back up before installing.
 
 ## Current state
+- Phase 2 screens (Agent B, 2027-01-02, `turn-p2-b.tar`): refused moves re-read and stay visible; lighter inventory refresh. NOT installed; next is Agent C.
 - Phase 1 backend (Agent A, 2026-12-31, `turn-p1-a.tar`): per-service cloud upload history plus fixes C, D, E, I, J are ready for Agents B and C; NOT installed. Linux `go vet`, `go build` and test compilation passed; native Go tests/race were not run on A's Windows host (no cgo/SQLite). Frontend checks passed unchanged. Agent C/D need to run native tests on Linux.
 - Phase 1 screen (Agent B, 2027-01-01, `turn-p1-b.tar`): Cloud screen shows one line per connected service (name, On/Off, last success or Never, latest try Done/Failed/Skipped with time); `web/dist` rebuilt; NOT installed.
 - Phase 1 review (Agent C, 2027-01-01, `turn-p1-c.tar` supersedes `turn-p1-b.tar`): no blocking bug in `Cloud.svelte` / `Cloud.test.js`; fixed the WorldMap cleanup-timer flake (`URL.revokeObjectURL?.(...)`); `web/dist` rebuilt again (`index-Cxfpa5FD.js`). Native Linux ARM64: `go vet ./...` and `go test ./...` passed; race tests for `auth`, `store` and `api` passed (api in three parts; one test-helper timing flake found and fixed in `cloud_status_test.go`, see `coordination/agent-c.md`). Still NOT installed; next is Agent D (install/rollback scripts, documents). No real browser/phone/cloud test.

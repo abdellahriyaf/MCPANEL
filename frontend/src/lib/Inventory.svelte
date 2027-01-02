@@ -28,13 +28,15 @@
   let giving = null, dragging = false, grabAt = null; // an item taken from the owner's list
   let press = null;                // inspect mode: left button held on a slot, may still become a drag
   function give(at) {
+    if (busy) return; // still armed: click again when the last change is done
     const g = giving;
     giving = null; dragging = false;
     if (g.variant) {
-      runMagic({ kind: 'item', ...g.variant, ender: at.ender, path: at.path, count: Math.min(64, g.count) }).catch((e) => (msg = e.message));
+      msg = '';
+      act(() => runMagic({ kind: 'item', ...g.variant, ender: at.ender, path: at.path, count: Math.min(64, g.count) }).catch((e) => (msg = e.message)));
       return;
     }
-    send({ ...at, id: g.id, count: g.count });
+    act(() => send({ ...at, id: g.id, count: g.count }));
   }
   let tab = 'inv', chosen = null, opened = {}, id = '', count = 1, msg = '';
   $: inv = slotMap(iv.items);
@@ -65,7 +67,7 @@
     if (!chosen) return;
     const now = itemAt(chosen.at) || null;
     const old = chosen.item || null;
-    if (!now || !old || now.id !== old.id) { chosen = null; msg = ''; return; }
+    if (!now || !old || now.id !== old.id) { chosen = null; return; }
     if (JSON.stringify(now) !== JSON.stringify(old)) chosen = { ...chosen, item: now };
   }
   $: iv, syncChosen();
@@ -276,6 +278,8 @@
 {#if held}<div use:toBody class="cursor" style:left="{mouse.x}px" style:top="{mouse.y}px"><img alt="" width="36" height="36" src={picture(held.item, custom)} />{#if rest > 1}<b>{rest}</b>{/if}</div>{/if}
 <div class="withtools" class:has-tools={showTools}>
 <div class="inv area-inv">
+{#if msg}<p class="err" role="alert">{msg}</p>{/if}
+{#if busy}<p class="mute" role="status">Working… wait before the next move.</p>{/if}
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected={tab === 'inv'} class:on={tab === 'inv'} on:click={() => (tab = 'inv')} on:mouseenter={() => held && (tab = 'inv')}>Inventory</button>
   <button role="tab" aria-selected={tab === 'ender'} class:on={tab === 'ender'} on:click={() => (tab = 'ender')} on:mouseenter={() => held && (tab = 'ender')}>Ender chest</button>
@@ -313,7 +317,6 @@
     {/if}
   </div>
 {/if}
-{#if msg}<p class="err" role="alert">{msg}</p>{/if}
 {#if inspect && editable}
 <p class="mute">Owner tools: click an item to choose it for the panels; it stays in its slot. Drag an item, right click, Shift+click, 1-9 or F to move items as in the game; left drag shares evenly; right drag puts one in each; double click collects. While the player is online only whole stacks can move.</p>
 {:else}

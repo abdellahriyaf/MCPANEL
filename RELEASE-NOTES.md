@@ -1,3 +1,6 @@
+# Phase 2 screens (2027-01-02, Agent B), NOT installed
+- Refused inventory moves now show and the slots are re-read. One change at a time. Inventory opens and refreshes without waiting for item pictures.
+
 # Phase 2 back end (2027-01-02, Agent A); NOT installed
 - Item duplication: online move, split and collect (1.13+) re-check the first stack before removing or reducing it. A very small timing window remains.
 - A backup and a start of the same server can no longer overlap, also with `mcpanel backup` running as its own process. Starting the service outside the panel is not covered.

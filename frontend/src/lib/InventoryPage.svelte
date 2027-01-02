@@ -29,12 +29,17 @@
     const u = sel, s = inst.id; err = '';
     if (!u) { iv = null; loaded = ''; queue = []; qErr = ''; return; }
     if (u !== loaded) iv = null;
+    const mine = ++asked;
     try {
-      const [next, pics] = await Promise.all([api('GET', `/api/instances/${s}/players/${u}/inventory`), (setArtServer(inst.id), api('GET', `/api/item-assets?server=${inst.id}`)).catch(() => [])]);
-      if (u === sel && s === inst.id) { iv = next; custom = pics; loaded = u; }
+      const next = await api('GET', `/api/instances/${s}/players/${u}/inventory`);
+      if (mine !== asked || u !== sel || s !== inst.id) return;
+      iv = next; loaded = u;
       loadQueue(s, u);
-    } catch (e) { iv = null; err = e.message; }
+      setArtServer(s);
+      api('GET', `/api/item-assets?server=${s}`).then((p) => { if (s === inst.id) custom = p; }).catch(() => {});
+    } catch (e) { if (mine === asked) { iv = null; err = e.message; } }
   }
+  let asked = 0; // only the newest read is shown
   async function magic(body) {
     const r = await api('POST', `/api/instances/${inst.id}/players/${sel}/magic`, body);
     await open();
@@ -82,5 +87,5 @@
 {/if}
 <div class="card">{#if iv}{#key sel}<Inventory {iv} {custom} {mcVersion} {reg} {regErr} {queue} {qErr} server={inst.id} inspect={owner}
   onmagic={owner ? magic : null} onremove={owner ? removeExport : null} oncancel={owner ? cancelEntry : null}
-  onset={iv.readOnly ? null : async (b) => { await api('POST', `/api/instances/${inst.id}/players/${sel}/inventory`, b); await open(); }} />{/key}
+  onset={iv.readOnly ? null : async (b) => { try { await api('POST', `/api/instances/${inst.id}/players/${sel}/inventory`, b); } finally { await open(); } }} />{/key}
 {:else}<p class="empty">{!canView ? 'Your role cannot view inventories.' : known.length ? 'Pick a player above.' : 'No saved players yet.'}</p>{/if}</div>
