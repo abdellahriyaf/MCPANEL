@@ -131,3 +131,37 @@ Optimise for each: batch size, pause when players are online or tick time rises,
 **B:** area selection on the map, estimate before start, progress, pause and cancel, structure markers with a toggle, dimension picker including modded ones.
 
 **Gate:** each enabled row above passes on a disposable server, including one heavily modded; the live server stays usable; limits shown in the UI.
+
+## Later roadmap (added 2027-01-02, owner's ideas)
+
+Phases 1 to 6 stay as written. Nothing below starts until the owner opens that phase. Research notes: `docs/PANEL-STUDY.md`.
+
+### 1.0, after Phase 6
+- **Change version in the same folder.** Before anything is touched: list mod, plugin, datapack and dependency problems, including unknown ones. Upgrade: warn that going back needs a backup, make one, ask about updating mods. Downgrade: strong warning; the person types the owner name and server name. Record who did it. One-button way back. Every loader. Unknown future versions stay blocked until checked. (Today "Change version" installs a fresh server.)
+- Restore must clearly report success or failure; reliable uploads with drag and drop; better upload, download and link buttons.
+- Server icon editor (64x64 PNG) and multiplayer-list text editor with colours, styles and symbols, limited to what Minecraft can show.
+- Upload an existing server.
+- Screen audit: accessibility, text and spacing rules (B).
+- Readable version line, for example `1.0 · Minecraft 1.12.2–26.4.1 · update 150 · 2027-06-01`; list only tested versions.
+- Public beta at the user's own risk with backups built in, then release.
+
+### 1.x
+- Backup copy to macOS and Linux computers: research scheduling, key storage and sleep; needs a tester with a Mac.
+- Move from Crafty, Pterodactyl, AMP, PufferPanel and MCSManager.
+- Panel update from inside the panel: confirm, back up servers and panel data, then update.
+- Website on a machine or space separate from game servers; search visibility; social links in the panel.
+- Remote control: installable web page first, app later.
+- Languages (Arabic, French, English first), own logo, server groups, seasonal looks, new-Minecraft themes.
+
+### 2.0
+- AI helper with a choice of major AI services; acts only when asked, shows each change first, backs up before editing, strict limits. Checks, edits and creates mods and datapacks; reads player data when a modded server does not show inventories. Chat bubble with fix and speed advice. Say what data is sent to the AI service.
+- Easy community skin customisation.
+
+### 3.0
+- Bedrock.
+
+### 4.0
+- Flexible in-game messages, bars and data displays with custom colours and styles, for owner and staff. Research what servers need; commands first, add-ons per loader only where needed.
+
+### Rules for all of it
+Lightweight, fast and easy to use. Backups and security stay free. Premium features get one page and small labels, never pop-ups.
