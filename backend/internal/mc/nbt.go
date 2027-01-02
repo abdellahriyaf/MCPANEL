@@ -205,6 +205,7 @@ type Item struct {
 	Items    []Item         `json:"items,omitempty"`
 	Art      string         `json:"art,omitempty"`      // picture name for pre-1.13 items
 	Enchants map[string]int `json:"enchants,omitempty"` // "minecraft:sharpness" or "#16" (1.12 number) to level
+	Data     bool           `json:"data,omitempty"`     // carries more than id and count, so it cannot be copied by id
 }
 type Inventory struct {
 	Items      []Item  `json:"items"`
@@ -252,8 +253,10 @@ func readItem(m map[string]any, depth int) (Item, bool) {
 		c = 1
 	}
 	it := Item{ID: id, Count: int(c), Tags: itemTags(m), Enchants: itemEnchants(m)}
+	it.Data = len(obj(m["components"])) > 0 || len(obj(m["tag"])) > 0
 	if d, ok := m["Damage"].(int64); ok {
 		it.Art = legacyArt(id, d)
+		it.Data = it.Data || d != 0
 	}
 	if depth > 10 {
 		return it, true

@@ -25,6 +25,8 @@ Last updated: 2027-01-02.
 - Back up before installing.
 
 ## Current state
+- u129 (Agent C, 2027-01-02): inventory mouse/keyboard fix after the owner found u128 controls broken (the earlier "no blocking bug" review was not tried in a browser). NOT installed; waiting for the owner's test. Details in `coordination/agent-c.md`.
+- Phase 2 review (Agent C, 2027-01-02, dev 1740769): no blocking bug in either half. Ready to install as u128 (includes u127), NOT installed. Owner test and three small findings: `coordination/agent-c.md`. Next: Agent D.
 - Phase 2 screens (Agent B, 2027-01-02, `turn-p2-b.tar`): refused moves re-read and stay visible; lighter inventory refresh. NOT installed; next is Agent C.
 - Phase 1 backend (Agent A, 2026-12-31, `turn-p1-a.tar`): per-service cloud upload history plus fixes C, D, E, I, J are ready for Agents B and C; NOT installed. Linux `go vet`, `go build` and test compilation passed; native Go tests/race were not run on A's Windows host (no cgo/SQLite). Frontend checks passed unchanged. Agent C/D need to run native tests on Linux.
 - Phase 1 screen (Agent B, 2027-01-01, `turn-p1-b.tar`): Cloud screen shows one line per connected service (name, On/Off, last success or Never, latest try Done/Failed/Skipped with time); `web/dist` rebuilt; NOT installed.

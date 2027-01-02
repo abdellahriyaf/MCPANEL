@@ -1,3 +1,12 @@
+# Update 129 (2027-01-02, Agent C): inventory controls; NOT installed
+- Left click picks up again; dragging moves without spreading; messages no longer push the slots down.
+- Middle click copies a full stack (owner only; items with extra data are refused).
+- Shift+click and dropping onto a part-filled stack only ask for what fits.
+- Not included: Q / click outside to drop (it would delete items for good).
+
+# Phase 2 review (2027-01-02, Agent C)
+- No code changed. Both Phase 2 halves reviewed; build as u128. NOT installed.
+
 # Phase 2 screens (2027-01-02, Agent B), NOT installed
 - Refused inventory moves now show and the slots are re-read. One change at a time. Inventory opens and refreshes without waiting for item pictures.
 

@@ -50,3 +50,21 @@
   - Server temp copy `~/mcpanel-p1bc-check` and helper files removed after the checks; `/srv/minecraft` and the running panel were not touched.
 - Frontend checks here (Windows, Node v26.15.1): eslint exit 0; `vitest run` 22 files / 109 tests exit 0; `npm audit --omit=dev` 0 vulnerabilities exit 0; `vite build` exit 0, `web/dist` rebuilt (`index-Cxfpa5FD.js`).
 - Not tried: real browser/phone, real cloud accounts, installing the update.
+
+# Agent C (2027-01-02, Phase 2 review, dev 1740769)
+- Reviewed A (e539ee7) and B (1740769): no blocking bug.
+- Passed (Linux amd64): go vet, go test, race (auth, store, api 157 tests in batches), eslint, vitest 111, build (matches committed web/dist), npm audit --omit=dev 0. Full npm audit warns about build/test tools only.
+- Findings, no item loss, not fixed:
+  1. mc/edit.go SpreadLive: when the first stack changed, undo stops at the first slot it cannot restore; later slots keep their copies (message says to check for extras).
+  2. Inventory.svelte: owner-tool Save/Remove do not wait for a running change; the server lock refuses the overlap.
+  3. docs/RESTIC.md still says the lock is process-local.
+- Note: a chunk export holds the server until the download ends.
+- Not tried: ARM64, real server or player, browser, phone.
+- Owner test after installing u128: with the player's inventory open, move, split, collect and give (also move an item while the player moves it in game: no duplicate). With the server stopped, try an edit during a backup: a refusal message should show.
+
+# Agent C (2027-01-02, u129 inventory controls, owner-approved)
+- Changed: Inventory.svelte, items.js (maxStack), Inventory.test.js, mc/nbt.go (`data` flag), mc/itemdata_test.go (new), web/dist.
+- Passed: go vet, go test, eslint, vitest 116, build; Chromium with a pretend server: pick, place, drag, right half/one, left and right drag, Esc, middle click and drag, double click, Shift+click, 1-9, F, slots do not move. Race tests not rerun.
+- Not tried: real server, real player, Ender chest and boxes in the browser, phone/touch.
+- maxStack is a name list; modded items count as 64.
+- Open: Q / drop (owner to decide).

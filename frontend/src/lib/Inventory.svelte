@@ -5,7 +5,7 @@
   import AllItems from './AllItems.svelte';
   import Enchant from './Enchant.svelte';
   import Effects from './Effects.svelte';
-  import { assetURL, itemIcon, itemName, slotMap, HOTBAR, MAIN, ARMOR, OFFHAND, MODES } from '../items.js';
+  import { assetURL, itemIcon, itemName, maxStack, slotMap, HOTBAR, MAIN, ARMOR, OFFHAND, MODES } from '../items.js';
   const picture = (item, list) => {
     const shown = item.art || item.id;
     const k = shown.replace('minecraft:', '').replace(':', '.');
@@ -22,11 +22,10 @@
   export let qErr = '';
   export let onremove = null;      // removes the uploaded export
   export let oncancel = null;      // (entry id) cancels a queued effect
-  export let inspect = false;      // plain left click selects for the panels without picking the item up
+  export let inspect = false;      // owner tools: items also feed the side panels; middle click copies
   export let server = '';          // server id, used for export icon URLs
   export let hands = false;        // true while an item is held or a change is running
   let giving = null, dragging = false, grabAt = null; // an item taken from the owner's list
-  let press = null;                // inspect mode: left button held on a slot, may still become a drag
   function give(at) {
     if (busy) return; // still armed: click again when the last change is done
     const g = giving;
@@ -112,6 +111,9 @@
   }
   async function place(targets, n, stays = 0) { // stays: the share left in the source slot
     const h = held, before = amount(itemAt(h.at)), there = itemAt(targets[0]);
+    // onto a stack of the same item only what fits goes in; the rest stays on the mouse, as in the game
+    if (targets.length === 1 && there && there.id === h.item.id) n = Math.min(n, maxStack(there.id) - amount(there));
+    if (n <= 0) return;
     const whole = targets.length === 1 && n >= before;
     const ok = await call(whole && (!there || there.id !== h.item.id) ? { from: h.at, ...targets[0] }
       : { from: h.at, ender: targets[0].ender, path: targets[0].path, to: targets, count: n });
@@ -142,10 +144,19 @@
     if (typeof worn === 'number' && s !== worn && !itemAt(slot(worn))) return call({ from: at, ...slot(worn) });
     const order = at.ender || nested || s >= 100 || s < 0 ? [...MAIN, ...HOTBAR] : s < 9 ? MAIN : HOTBAR;
     const all = order.map((x) => slot(x));
-    const to = [...all.filter((t) => itemAt(t) && itemAt(t).id === item.id), ...all.filter((t) => !itemAt(t))];
-    if (!to.length) return true;
-    if (!itemAt(to[0])) return call({ from: at, ...to[0] });
-    return call({ from: at, ender: false, path: to[0].path, to, count: amount(item) });
+    // one request per target, each for exactly what fits: an online server refuses anything larger
+    let left = amount(item);
+    for (const t of all) {
+      const there = itemAt(t);
+      if (!there || there.id !== item.id || there.data || there.tags || item.data || item.tags) continue;
+      const n = Math.min(left, maxStack(item.id) - amount(there));
+      if (n <= 0) continue;
+      if (!(await call({ from: at, ender: false, path: t.path, to: [t], count: n }))) return false;
+      if (!(left -= n)) return true;
+    }
+    const empty = all.find((t) => !itemAt(t));
+    if (!empty) return true;
+    return call(left === amount(item) ? { from: at, ...empty } : { from: at, ender: false, path: empty.path, to: [empty], count: left });
   }
   // Shift + double click: every stack of that item from the same part
   async function quickAll(at, id) {
@@ -161,18 +172,37 @@
     const now = itemAt(h.at);
     held = now ? { ...h, item: now, n: amount(now), fresh: false } : null;
   }
+  // Middle click (creative): a full copy of the stack goes on the mouse. Nothing changes until it is put down.
+  function copy(at, item) {
+    // a copy is made from the item id alone, so anything carrying extra data would lose it
+    if (item.kind || item.data || item.tags || item.enchants || item.art) { msg = 'This item has extra data, so a plain copy would lose it.'; return; }
+    const max = maxStack(item.id);
+    msg = '';
+    held = { at, key: '', item: { id: item.id, count: max }, n: max, fresh: false, copy: true };
+  }
+  // put the copy into slots: each gets `each` items on top of what it already holds
+  async function stamp(targets, each) {
+    const h = held;
+    for (const t of targets) {
+      const there = itemAt(t);
+      if (there && (there.id !== h.item.id || there.data || there.tags)) { msg = 'That slot holds something else.'; continue; }
+      const add = Math.min(each, h.item.count - amount(there));
+      if (add <= 0) continue;
+      if (!(await call({ ...t, id: h.item.id, count: amount(there) + add }))) break;
+    }
+  }
   const fits = (t) => K(t) === held.key || !itemAt(t) || itemAt(t).id === held.item.id;
   const usable = (list) => (list.length > 1 ? list.filter(fits) : list);
   function down(button, at, item, shift) {
     if (giving && button === 0) { give(at); return; }
-    if (inspect && button === 0 && !held && !shift && item && !item.kind && onset) {
-      // owner inspecting: select the item, keep it in its slot; moving the mouse turns it into a drag
-      pick(at, item);
-      press = { at, item };
+    if (button === 1 && inspect && onset) {
+      if (!busy && !held && item) copy(at, item);
+      else if (!busy && held?.copy) { paint = { button, at: [at] }; drag = [K(at)]; }
       return;
     }
     if (!onset || (button !== 0 && button !== 2)) { if (button === 0) pick(at, item); return; }
     if (busy) return;
+    if (held?.copy) { paint = { button, at: [at] }; drag = [K(at)]; return; }
     const key = K(at), now = Date.now();
     const double = button === 0 && last.key === key && now - last.time < 300;
     last = { key, time: now, id: item ? item.id : last.id };
@@ -197,17 +227,8 @@
   function enter(at) {
     hover = at;
     if (shifting) { if (itemAt(at)) act(() => quick(at)); return; }
-    if (press && K(at) !== K(press.at)) {
-      // the click became a drag: pick the stack up and let the normal drag code carry it
-      const { at: from, item } = press;
-      press = null;
-      if (busy) return;
-      held = { at: from, key: K(from), item, n: amount(item), fresh: true };
-      if (fits(at)) { paint = { button: 0, at: [at] }; drag = [K(at)]; }
-      return;
-    }
     const key = K(at);
-    if (!paint || !held || drag.includes(key) || !fits(at) || paint.at.filter(fits).length >= held.n) return;
+    if (!paint || !held || drag.includes(key) || !fits(at) || (paint.button !== 1 && paint.at.filter(fits).length >= held.n)) return;
     paint = { ...paint, at: [...paint.at, at] };
     drag = [...drag, key];
   }
@@ -222,7 +243,6 @@
   function release() {
     // an item dragged from the list and dropped outside a slot is no longer armed; a plain click keeps it armed for click-then-click
     if (giving && dragging && (giving.variant || !grabAt || Math.hypot(mouse.x - grabAt.x, mouse.y - grabAt.y) > 6)) giving = null;
-    press = null;
     dragging = false;
     grabAt = null;
     shifting = false;
@@ -231,6 +251,19 @@
     paint = null;
     drag = [];
     if (!p || !held) return;
+    if (held.copy) {
+      const to = usable(p.at);
+      if (!to.length) return;
+      // middle: a full stack in each; right: one in each; left: shared evenly
+      const each = p.button === 1 ? held.item.count : p.button === 2 ? 1 : Math.floor(held.n / to.length);
+      return act(async () => {
+        await stamp(to, each);
+        if (!held) return;
+        // right clicks use the copy up one by one; a left click puts it all down
+        const left = p.button === 2 ? held.n - to.length : p.button === 1 ? held.n : 0;
+        held = left > 0 ? { ...held, n: left } : null;
+      });
+    }
     // left button shares evenly, right button puts one in each
     const n = p.button === 2 ? 1 : usable(p.at).length <= 1 ? held.n : Math.floor(held.n / usable(p.at).length);
     const to = usable(p.at), others = to.filter((t) => K(t) !== held.key);
@@ -243,7 +276,7 @@
   }
   // 1-9 swaps the pointed slot with the hotbar, F with the off hand
   function key(e) {
-    if (e.key === 'Escape') { giving = null; held = null; paint = null; drag = []; press = null; return; }
+    if (e.key === 'Escape') { giving = null; held = null; paint = null; drag = []; return; }
     if (!onset || !hover || held || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const other = /^[1-9]$/.test(e.key) ? slot(Number(e.key) - 1) : e.key.toLowerCase() === 'f' ? slot(-106) : null;
     if (!other || K(other) === K(hover)) return;
@@ -254,13 +287,13 @@
   let preview = {}, rest = 0;
   $: {
     const to = !held ? [] : paint ? usable(paint.at) : held.fresh && hover && K(hover) !== held.key ? [hover] : [];
-    const n = !to.length ? 0 : paint && paint.button === 2 ? 1 : Math.floor(held.n / to.length);
+    const n = !to.length ? 0 : paint && paint.button === 2 ? 1 : paint && paint.button === 1 ? held.n : Math.floor(held.n / to.length);
     preview = {};
     for (const t of to) {
       const there = itemAt(t);
       if (fits(t)) preview[K(t)] = { item: held.item, n: amount(there) - (K(t) === held.key ? held.n : 0) + n };
     }
-    rest = held ? held.n - n * to.length : 0;
+    rest = !held ? 0 : paint && paint.button === 1 ? held.n : held.n - n * to.length;
   }
   $: editable = !!onset && !iv.readOnly;
   $: showTools = !!(onmagic && editable && reg !== undefined);
@@ -278,8 +311,6 @@
 {#if held}<div use:toBody class="cursor" style:left="{mouse.x}px" style:top="{mouse.y}px"><img alt="" width="36" height="36" src={picture(held.item, custom)} />{#if rest > 1}<b>{rest}</b>{/if}</div>{/if}
 <div class="withtools" class:has-tools={showTools}>
 <div class="inv area-inv">
-{#if msg}<p class="err" role="alert">{msg}</p>{/if}
-{#if busy}<p class="mute" role="status">Working… wait before the next move.</p>{/if}
 <div class="tabs" role="tablist">
   <button role="tab" aria-selected={tab === 'inv'} class:on={tab === 'inv'} on:click={() => (tab = 'inv')} on:mouseenter={() => held && (tab = 'inv')}>Inventory</button>
   <button role="tab" aria-selected={tab === 'ender'} class:on={tab === 'ender'} on:click={() => (tab = 'ender')} on:mouseenter={() => held && (tab = 'ender')}>Ender chest</button>
@@ -305,6 +336,8 @@
   {/if}
   {#key tab}<Boxes items={(tab === 'inv' ? iv.items : iv.enderChest) || []} ender={tab !== 'inv'} {custom} {ui} />{/key}
 </div>
+{#if msg}<p class="err" role="alert">{msg}</p>{/if}
+{#if busy}<p class="mute" role="status">Working… wait before the next move.</p>{/if}
 {#if chosen}
   <div class="picked">
     <b>{chosen.item ? itemName(chosen.item.id) : 'Empty slot'}</b>
@@ -312,15 +345,15 @@
     {#if editable}
       <input bind:value={id} placeholder="Item id, e.g. diamond_sword" aria-label="Item id" />
       <input type="number" min="1" max="99" bind:value={count} aria-label="Count" />
-      <button disabled={!id.trim()} on:click={() => (held = null, send({ ...chosen.at, id: id.trim().toLowerCase(), count }))}>Save</button>
-      {#if chosen.item}<button on:click={() => (held = null, send({ ...chosen.at, id: '', count: 0 }))}>Remove</button>{/if}
+      <button disabled={busy || !id.trim()} on:click={() => (held = null, send({ ...chosen.at, id: id.trim().toLowerCase(), count }))}>Save</button>
+      {#if chosen.item}<button disabled={busy} on:click={() => (held = null, send({ ...chosen.at, id: '', count: 0 }))}>Remove</button>{/if}
     {/if}
   </div>
 {/if}
-{#if inspect && editable}
-<p class="mute">Owner tools: click an item to choose it for the panels; it stays in its slot. Drag an item, right click, Shift+click, 1-9 or F to move items as in the game; left drag shares evenly; right drag puts one in each; double click collects. While the player is online only whole stacks can move.</p>
+{#if editable}
+<p class="mute">Mouse as in the game: left click picks up, places or swaps; drag to another slot to move; with a stack on the mouse, left drag shares it and right drag puts one in each; right click takes half or places one; double click collects; Shift+click moves (hold to sweep, Shift+double click for all); 1-9 and F swap the pointed slot; Esc puts it back.{#if inspect} Middle click copies a full stack.{/if} While the player is online, items can only be swapped after they disconnect.</p>
 {:else}
-<p class="mute">Click a shulker box or bundle to open it.{#if editable}  Mouse as in the game: left click picks up, places or swaps; left drag shares evenly; right click takes half or places one; right drag puts one in each; double click collects; Shift+click moves (hold to sweep, double for all); 1-9 and F swap the pointed slot; Esc cancels. While the player is online only whole stacks can move.{/if}</p>
+<p class="mute">Click a shulker box or bundle to open it.</p>
 {/if}
 {#if iv.readOnly}<p class="mute">This Minecraft version keeps armour and the off hand in a newer save layout, so this inventory is view-only.</p>{/if}
 <p class="mute">Live while online (RCON on), otherwise from the last save ({iv.saved}).</p>

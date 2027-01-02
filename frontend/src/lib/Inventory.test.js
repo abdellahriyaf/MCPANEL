@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/svelte';
+import { cleanup, render, screen, fireEvent } from '@testing-library/svelte';
 import Inventory from './Inventory.svelte';
 
 const iv = {
@@ -253,27 +253,92 @@ describe('owner tools safety', () => {
     expect(screen.getAllByText(/Enchantments are code, not data in the game files\./).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Sharpness')).toBeNull();
   });
-  it('inspect mode selects on a plain left click without picking anything up', async () => {
-    const { container, sent } = setup({ inspect: true });
+  const click = async (el, button = 0) => { await fireEvent.mouseDown(el, { button }); await fireEvent.mouseUp(el, { button }); await fireEvent.mouseUp(window, { button }); };
+  const mainOf = (c) => c.querySelectorAll('[aria-label="Main inventory"] .slot');
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  it('owner left click picks the stack up, hides it in its slot and selects it; Esc puts it back', async () => {
+    const { sent } = setup({ inspect: true });
     const slot = slotLabel('Diamond Sword');
-    await fireEvent.mouseDown(slot, { button: 0 });
-    await fireEvent.mouseUp(slot, { button: 0 });
-    await fireEvent.click(slot, { detail: 1 });
-    expect(sent).toHaveLength(0);
+    await click(slot);
     expect(screen.getByText('Enchant Diamond Sword')).toBeInTheDocument();
+    expect(document.querySelector('.cursor')).not.toBeNull();
+    expect(slot.querySelector('img')).toBeNull();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.querySelector('.cursor')).toBeNull();
     expect(slot.querySelector('img')).not.toBeNull();
-    expect(slot.classList.contains('lifted')).toBe(false);
-    expect(container.querySelector('.cursor')).toBeNull();
-    expect(screen.queryByText(/Placing/)).toBeNull();
+    expect(sent).toHaveLength(0);
   });
-  it('inspect mode still moves an item by dragging it to a slot', async () => {
+  it('dragging from one slot to another moves the whole stack without spreading over slots passed', async () => {
     const { container, sent } = setup({ inspect: true });
-    const main = container.querySelectorAll('[aria-label="Main inventory"] .slot');
-    const src = slotLabel('Diamond Sword');
-    await fireEvent.mouseDown(src, { button: 0 });
-    await fireEvent.mouseEnter(main[5]);
+    const main = mainOf(container);
+    await fireEvent.mouseDown(slotLabel('Diamond Sword'), { button: 0 });
+    for (const i of [2, 3, 5]) await fireEvent.mouseEnter(main[i]);
+    expect(main[2].querySelector('img')).toBeNull();
+    await fireEvent.mouseUp(main[5], { button: 0 });
     await fireEvent.mouseUp(window, { button: 0 });
     expect(sent).toEqual([{ from: { ender: false, path: [0] }, ender: false, path: [14] }]);
+  });
+  it('letting go between slots keeps the stack on the mouse and changes nothing', async () => {
+    const { container, sent } = setup({ inspect: true });
+    await fireEvent.mouseDown(slotLabel('Diamond Sword'), { button: 0 });
+    for (const i of [2, 3]) await fireEvent.mouseEnter(mainOf(container)[i]);
+    await fireEvent.mouseUp(window, { button: 0 });
+    expect(sent).toHaveLength(0);
+    expect(document.querySelector('.cursor')).not.toBeNull();
+  });
+  it('middle click copies a full stack and writes it only when put down', async () => {
+    const { container, sent } = setup({ inspect: true });
+    const main = mainOf(container);
+    await click(slotLabel('Diamond Sword'), 1);
+    expect(document.querySelector('.cursor')).not.toBeNull();
+    expect(slotLabel('Diamond Sword').querySelector('img')).not.toBeNull();
+    expect(sent).toHaveLength(0);
+    await click(main[5]);
+    await settle();
+    expect(sent).toEqual([{ ender: false, path: [14], id: 'minecraft:diamond_sword', count: 1 }]);
+    expect(document.querySelector('.cursor')).toBeNull();
+  });
+  it('a copied stack can be dragged with the middle button, and Esc drops the copy', async () => {
+    const dirt = { ...iv, items: [{ slot: 0, id: 'minecraft:dirt', count: 3 }] };
+    const sent = [];
+    const { container } = render(Inventory, { iv: dirt, inspect: true, onset: async (b) => sent.push(b) });
+    const main = mainOf(container);
+    await click(screen.getByLabelText('Dirt × 3'), 1);
+    await fireEvent.mouseDown(main[0], { button: 1 });
+    await fireEvent.mouseEnter(main[1]);
+    await fireEvent.mouseUp(window, { button: 1 });
+    await settle();
+    expect(sent.map((b) => [b.path[0], b.count])).toEqual([[9, 64], [10, 64]]);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.querySelector('.cursor')).toBeNull();
+    expect(sent).toHaveLength(2);
+  });
+  it('middle click refuses items with extra data and does nothing for staff', async () => {
+    const potion = { ...iv, items: [{ slot: 0, id: 'minecraft:potion', count: 1, data: true }] };
+    render(Inventory, { iv: potion, inspect: true, onset: async () => {} });
+    await click(screen.getByLabelText('Potion'), 1);
+    expect(document.querySelector('.cursor')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('extra data');
+    cleanup();
+    render(Inventory, { iv, onset: async () => {} });
+    await click(screen.getByLabelText('Diamond Sword'), 1);
+    expect(document.querySelector('.cursor')).toBeNull();
+  });
+  it('Shift+click and dropping onto a stack only ever ask for what fits', async () => {
+    const dirt = { ...iv, items: [{ slot: 0, id: 'minecraft:dirt', count: 64 }, { slot: 9, id: 'minecraft:dirt', count: 60 }] };
+    const sent = [];
+    const { container } = render(Inventory, { iv: dirt, onset: async (b) => sent.push(b) });
+    await fireEvent.mouseDown(screen.getByLabelText('Dirt × 64'), { button: 0, shiftKey: true });
+    await settle();
+    const nine = { ender: false, path: [9] };
+    expect(sent[0]).toEqual({ from: { ender: false, path: [0] }, ...nine, to: [nine], count: 4 });
+    expect(sent[1]).toEqual({ from: { ender: false, path: [0] }, ender: false, path: [10], to: [{ ender: false, path: [10] }], count: 60 });
+    await fireEvent.mouseUp(window, { button: 0 });
+    sent.length = 0;
+    await click(screen.getByLabelText('Dirt × 64'));
+    await click(mainOf(container)[0]);
+    await settle();
+    expect(sent).toEqual([{ from: { ender: false, path: [0] }, ...nine, to: [nine], count: 4 }]);
   });
   it('inspect mode still supports Shift+click and right click', async () => {
     const { container, sent } = setup({ inspect: true });

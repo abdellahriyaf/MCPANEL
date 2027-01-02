@@ -15,3 +15,11 @@ export const MODES = ['Survival', 'Creative', 'Adventure', 'Spectator'];
 let artServer = '';
 export const setArtServer = (id) => (artServer = id);
 export const assetURL = (name) => `/api/item-assets/${name}.png?v=7${artServer ? `&server=${encodeURIComponent(artServer)}` : ''}`;
+
+// How many of an item fit in one slot in the game. Unknown (modded) items count as 64.
+export function maxStack(id) {
+  const n = id.replace(/^minecraft:/, '');
+  if (/(_sword|_pickaxe|_axe|_shovel|_hoe|_spear|_helmet|_chestplate|_leggings|_boots|_horse_armor|_bed|_boat|_raft|minecart|_bucket|potion|_stew|_soup|music_disc_[a-z0-9_]+|shulker_box|bundle|_on_a_stick)$/.test(n)
+    || /^(bed|boat|record_.*|bow|crossbow|trident|mace|shield|elytra|cake|saddle|shears|flint_and_steel|fishing_rod|totem_of_undying|enchanted_book|writable_book|spyglass|brush|goat_horn)$/.test(n)) return 1;
+  return /^(ender_pearl|egg|blue_egg|brown_egg|snowball|bucket|sign|armor_stand|honey_bottle|written_book)$|_sign$|_banner$|^banner$/.test(n) ? 16 : 64;
+}
