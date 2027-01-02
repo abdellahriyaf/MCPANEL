@@ -40,7 +40,7 @@
   <ul>{#each leftOut as path}<li>{path}</li>{/each}</ul></div>{/if}
 {#if canConfig}<div class="card"><label for="keep">Most backups to keep (1 to 200)</label> <input id="keep" type="number" min="1" max="200" bind:value={limit} disabled={limit === null && (loading || !!err)}> <button disabled={!limit} on:click={saveLimit}>Save limit</button>
   {#if limit === null && !loading}<p class="mute" role="status">Couldn’t load this setting.</p>{/if}
-  <p class="mute">Older backups are removed after the next backup. Safety copies made before a restore or mod install don’t count toward this limit, and are cleared after 30 days.</p></div>{/if}
+  <p class="mute">Older backups are removed after the next backup. Safety copies made before a restore or mod install don’t count toward this limit. Those older than 30 days are cleared at the first normal backup after that.</p></div>{/if}
 <div class="mc-card table-wrap"><table class="mc-table stack-sm"><thead><tr><th>Snapshot</th><th>Size</th><th>Timestamp</th><th class="right">Actions</th></tr></thead><tbody>
   {#each list as b}<tr><td data-label="Snapshot" class="font-mono text-accent">{b.name}</td><td data-label="Size">{formatSize(b.size)}</td><td data-label="Time">{b.time ? new Date(b.time).toLocaleString() : '—'}</td><td data-label="Actions" class="right"><span class="row-actions">
     {#if canConfig}<a class="mc-btn xs" href={`/api/instances/${inst.id}/backups/${b.id || b.name}/download`} download>Download</a>{/if}

@@ -19,7 +19,14 @@ ProtectKernelModules=true
 ProtectControlGroups=true
 PrivateTmp=true
 UMask=0077
-ReadWritePaths=/var/lib/mcpanel /PLACEHOLDER/path/to/server
+# Use the folder ABOVE the server folder (server /srv/minecraft/main -> /srv/minecraft).
+# The trash (.mcpanel-trash) sits beside the server folder, and systemd does not allow
+# moving between two separately listed paths, so listing only the server folder makes
+# every move to the trash fail. This also lets the panel change everything else in that
+# folder that file permissions allow: never use /, /srv, /home or a folder holding
+# anything else, such as Crafty. See docs/INSTALLATION.md, "Folders the panel may write".
+# If you use Restic, also list the repository folder (resticRepository in the config).
+ReadWritePaths=/var/lib/mcpanel /PLACEHOLDER/folder-above-the-server
 # On stop the panel waits for a running cloud upload (up to 12 h) or restore
 # (up to 6 h) before exiting, so systemd must allow it that long.
 TimeoutStopSec=13h

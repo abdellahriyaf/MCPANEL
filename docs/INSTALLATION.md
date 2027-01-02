@@ -55,6 +55,54 @@ Cross-compiling a cgo application for ARM64 requires an appropriate ARM64 C comp
 9. Start the app using the example service after reviewing `ReadWritePaths`, environment, account, and polkit permissions. Bind the app to loopback and use a trusted TLS reverse proxy for browser access.
 10. Run `mcpanel doctor -config /etc/mcpanel/config.json` only on a disposable staging host first. It is a read-only host diagnostic, but it executes systemctl/polkit checks and was deliberately not run in this completion environment.
 
+## Folders the panel may write
+
+The example service makes the whole system read-only for the panel except the folders in `ReadWritePaths`.
+
+Deleted worlds and files are moved to `.mcpanel-trash` **beside** the server folder. So list the folder directly above the server folder, not the server folder itself. For a server in `/srv/minecraft/main`:
+
+```ini
+ReadWritePaths=/var/lib/mcpanel /srv/minecraft /var/backups/mcpanel
+```
+
+(`/var/backups/mcpanel` is the Restic repository; leave it out if you do not use backups.) Listing `/srv/minecraft/main` and `/srv/minecraft/.mcpanel-trash` separately does not work: systemd treats them as separate mounts, the move fails and nothing is deleted.
+
+The panel's account also needs permission to write in that folder, for example `sudo setfacl -m u:mcpanel:rwx /srv/minecraft`.
+
+**What this opens up.** The panel, or anyone who takes it over, can create, rename and delete things directly in that folder and in anything under it that file permissions allow. That includes renaming or removing the server folder itself and reaching other servers kept there. So:
+
+- give the servers a folder that holds nothing else;
+- never list `/`, `/srv`, `/home` or a folder that holds Crafty;
+- if your server folder sits directly in one of those, move it into its own subfolder first.
+
+If you set `instancesRoot` (servers created from the panel), list that folder too, if it is a different one.
+
+Check an installed panel with `systemctl show mcpanel -p ReadWritePaths`. After changing the service file run `sudo systemctl daemon-reload && sudo systemctl restart mcpanel`.
+
+## Installing an update
+
+From the new source folder, on the server (replace the number with the one in `RELEASE-NOTES.md`):
+
+```sh
+make VERSION=u127 backend
+sudo sh scripts/install.sh
+```
+
+The script saves the old program and panel data under `/root/mcpanel-backups/`, installs, and checks that the new panel answers and stays up. If any step fails it puts the old panel back. It cannot do that after a power cut or `kill -9`; run the script's safety copy by hand in that case. It needs Update 95 or newer and a running panel. It does not change service files.
+
+To undo the last install:
+
+```sh
+sudo sh scripts/rollback.sh                 # old program, keeps current panel data
+sudo sh scripts/rollback.sh --restore-data  # old program and the data from before the install
+```
+
+Keeping the data (the normal choice) keeps everything the new version wrote; an older program ignores files it does not know. `--restore-data` undoes panel changes made since the install, including account, password and two-step changes (removed accounts work again). Neither touches server folders, worlds, backups or cloud copies.
+
+The safety copies hold account data and cloud keys. They are readable only by root and are never deleted automatically.
+
+Test the scripts without touching the machine: `sh scripts/test-release.sh`.
+
 ## Upgrades
 
 Back up the application data directory while the panel is stopped or use SQLite's online backup tooling. Preserve `panel.db`, `panel.db-wal`/`panel.db-shm` if present, the audit JSONL file, config file, and Restic password/token files. SQLite migrations run automatically and transactionally on startup. Keep a separate copy before upgrading; see [SQLITE-MIGRATIONS.md](SQLITE-MIGRATIONS.md).

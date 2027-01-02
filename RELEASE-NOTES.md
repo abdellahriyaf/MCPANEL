@@ -1,3 +1,12 @@
+# Update 127 (2027-01-01, Agent D): Phase 1 release; NOT installed yet
+- Contains the Phase 1 changes below: each cloud service shows its own last success and last try, plus the small safety fixes.
+- One install script for this and later updates: `make VERSION=u127 backend`, then `sudo sh scripts/install.sh`. If a step fails, the old panel is put back.
+- Undo: `sudo sh scripts/rollback.sh` keeps current panel data (u126 ignores the new `cloud-status.json`). `--restore-data` also brings back the data from before the install, which undoes account and password changes made since.
+- Cloud history starts with this version: every service shows "Never" until its first upload afterwards.
+- Backups page: safety copies older than 30 days are cleared at the first normal backup after that.
+- `deploy/mcpanel.service.example` and `docs/INSTALLATION.md`: allow the folder above the server folder, so the trash works. Installed service files are not changed.
+- Checks (amd64): see `coordination/agent-d.md`. Not tried: real server, real systemd, ARM64 build of this version, browser or phone, real cloud accounts.
+
 # Phase 1 screen (2027-01-01, Agent B): per-service cloud upload history; NOT installed
 - Online backup: the "Upload to" list is now a table with one line per connected service: its upload switch (On/Off), last successful upload (or "Never"), and latest try (Done, Failed, Skipped, or Never, with the time). A failed or skipped try never hides the last success. On phones each service becomes a card.
 - Needs the Phase 1 backend (Agent A) for the history; without it every service shows Never. Screen files rebuilt; no server code changed.

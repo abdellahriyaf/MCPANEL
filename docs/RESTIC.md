@@ -103,3 +103,7 @@ MEGA accounts with two-step verification are not supported by rclone.
 
 ## Scheduled backups
 `mcpanel backup -config /etc/mcpanel/config.json -server main` takes one backup plus retention and exits non-zero (doing nothing) if the service is not confirmed stopped. Use the templates `deploy/mcpanel-backup@.service.example` and `deploy/mcpanel-backup@.timer.example` (enable per server with `systemctl enable --now mcpanel-backup@main.timer`). Stopping and restarting the Minecraft unit around the job is your responsibility. The panel's operation lock is process-local, so avoid running the timer while an owner is using the UI for the same server.
+
+## Safety copies
+
+Snapshots taken before a restore or a mod install do not count toward the backup limits. The panel clears those older than 30 days at the first normal backup after that age, not at the moment they turn 30 days old. With no normal backup, they stay.

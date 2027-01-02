@@ -1,2 +1,2 @@
-Phase: 1
-Turn: D
+Phase: 2
+Turn: A
