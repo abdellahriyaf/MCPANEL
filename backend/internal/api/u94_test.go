@@ -14,7 +14,10 @@ func TestFileAndInventoryEditsRespectServerLock(t *testing.T) {
 	c, csrf := e.login(t, "owner")
 	p := filepath.Join(e.dir, "note.txt")
 	os.WriteFile(p, []byte("old"), 0o644)
-	unlock := e.s.lockServer("s1")
+	unlock, err := e.s.lockServer("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer unlock()
 	for _, q := range []struct {
 		method, url string

@@ -1,3 +1,10 @@
+# Phase 2 back end (2027-01-02, Agent A); NOT installed
+- Item duplication: online move, split and collect (1.13+) re-check the first stack before removing or reducing it. A very small timing window remains.
+- A backup and a start of the same server can no longer overlap, also with `mcpanel backup` running as its own process. Starting the service outside the panel is not covered.
+- Chunk export now needs a stopped server and holds it until the download ends.
+- A cloud upload shows as finished only after its audit line and `cloud.last` are written.
+- Not changed: slow inventory, enchanted books, Paper map. Not tried on a real server. Checks: `coordination/agent-a.md`.
+
 # Update 127 (2027-01-01, Agent D): Phase 1 release; NOT installed yet
 - Contains the Phase 1 changes below: each cloud service shows its own last success and last try, plus the small safety fixes.
 - One install script for this and later updates: `make VERSION=u127 backend`, then `sudo sh scripts/install.sh`. If a step fails, the old panel is put back.

@@ -77,3 +77,25 @@ Still open for A: read level.dat version, enchanted books on 1.12, Fabric 1.20.1
   - `lastSuccess` moves only for `ok`; `lastTry` moves for every recorded try. `skipped` means the service was switched off during an upload before its turn. There is no separate older-failure timestamp: show the latest failed/skipped try from `lastTry` + `result`; show `Never` when `lastSuccess` is empty.
   - `GET /api/cloud` returns 500 if `rclone.conf` or `cloud-status.json` is unreadable/damaged.
 - For C: please review the changes and tests (`cloud_status_test.go`, `cloud_config_test.go`, `api_fixes_test.go`, `store/users_update_test.go`), run native `go test ./...` and the required race tests on Linux, and cover one failing + one off service, restart, disconnect/reconnect and each fix. Added tests include an all-off-mid-run upload (no `cloud.last`) and disconnect/reconnect history retention.
+
+# Agent A: Phase 2 (2027-01-02, based on dev 56e9d9e)
+Done, each with a test:
+- F: `api/oplocks.go` adds a file lock (`server-<id>.lock` in the data folder) to the per-server lock. `lockServer` now returns an error and fails closed. `BackupServer` takes it (waits up to 1 minute).
+- G: confirmed (no stopped check). `api/chunkexport.go` now requires a stopped server and holds the lock for the whole download.
+- Duplication: `mc/edit.go`, `mc/collectlive.go` re-read before removing. A copy is taken back only if its slot still holds what was placed. `mc/dupe_test.go` doubled items on the old code.
+- `api/cloud.go`: Running is cleared last.
+
+Refusal texts (HTTP 409, field `error`):
+- "another operation on this server is running (for example a backup); try again when it has finished"
+- "stop the server before exporting chunks"
+- "the player changed that slot during the move; ..." and similar for split and collect
+
+Checks (Linux amd64, Go 1.22.2, Node 22, restic 0.16.4, normal user): gofmt clean; go vet; go test ./...; race auth and store; race api all 157 tests, run in small groups; npm ci, eslint, vitest 109/109, npm audit 0, build (same files as on dev). All passed.
+NOT run: ARM64, real server or player, real systemd, `mcpanel backup` from a timer, browser.
+
+Limits: a player acting between the last re-read and the removal can still duplicate; systemctl, boot and crash restarts ignore the lock; a slow export download keeps Start refused; each move sends two or three more RCON commands.
+Not changed: slow inventory, enchanted books (owner details were not given).
+
+For B: check that the refusal texts show on Players and Map. The export already shows `error`; no code change expected there.
+For C: review; test move, split, collect on a real 1.13-1.16 and 1.17+ server while the player has the inventory open; books, potions, enchants. Paper Overworld and End map: cause unconfirmed, get the folder named on the Map page and the list of `region` folders from the owner.
+For D: `mcpanel backup` must run as a user that can write the data folder.

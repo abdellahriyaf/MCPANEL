@@ -100,9 +100,22 @@ func CollectLive(dir, uuid string, at Loc, how OldCommand) error {
 		if give <= 0 {
 			break
 		}
+		// the player may have changed either stack since it was read
+		if _, now, _, err := read(s.slot); err != nil || now != s.count {
+			return errors.New("the player changed the items while collecting; refresh and try again")
+		}
+		if now, k, plain, err := read(to); err != nil || now != id || k != have || !plain {
+			return errors.New("the player changed the items while collecting; refresh and try again")
+		}
 		// fill the target first: a failure then leaves extra items instead of losing them
 		if err := set(to, have+give, id); err != nil {
 			return err
+		}
+		if other, now, _, err := read(s.slot); err != nil || other != id || now != s.count {
+			if got, k, _, e := read(to); e == nil && got == id && k == have+give && set(to, have, id) == nil {
+				return errors.New("the player changed the items while collecting; refresh and try again")
+			}
+			return errors.New("the player changed the items while collecting; check the inventory for extra items")
 		}
 		if err := set(s.slot, s.count-give, id); err != nil {
 			if _, now, _, e := read(s.slot); e == nil && now == s.count && set(to, have, id) == nil {

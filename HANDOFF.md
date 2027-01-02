@@ -36,6 +36,8 @@ Last updated: 2027-01-01. Every AI agent follows this file. Where `docs/REVIEW-T
 - Cloud backups work (owner). Target versions: Minecraft 1.12 through 26.x and later.
 - Server: Ubuntu 24.04 ARM64. Test server: `/srv/minecraft/main` (Fabric 1.21.1, port 25566). Address and key: `HANDOFF.local.md` (keep it out of archives).
 
+- Phase 2 back end (Agent A, 2027-01-02, `turn-p2-a.tar`): duplication fix for online move/split/collect, server lock across processes, chunk export needs a stopped server. NOT installed. Slow inventory, enchanted books and Paper map not changed. Next: Agent B. Details in `coordination/agent-a.md`.
+
 ## Current plan
 `docs/AGENT-PLAN.md`: six phases, agents A, B, C, D in a loop (owner approved 2026-12-31). `coordination/TURN.md` says whose turn it is. The security findings in `docs/AUDIT-PLAN.md` are approved. While the loop runs, its go-ahead rule replaces "wait for go-ahead" above. Agent S reviews at the end.
 While an online upload runs, manual backup and restore are refused.

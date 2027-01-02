@@ -787,6 +787,9 @@ func (s *Server) console(w http.ResponseWriter, r *http.Request, c ctx) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// backupLockWait is how long a timer backup waits for a busy server.
+var backupLockWait = time.Minute
+
 // BackupServer runs one Restic backup plus retention for a configured server without an HTTP
 // request. It is used by the `mcpanel backup` command (for a systemd timer). It refuses to run
 // unless the service is confirmed inactive, exactly like the API route.
@@ -802,6 +805,17 @@ func (s *Server) BackupServer(ctx context.Context, id, actor string) (string, er
 	if inst == nil {
 		return "", errors.New("unknown server id")
 	}
+	// Held until the backup is done, so the panel cannot start the server meanwhile.
+	// Short jobs get a moment to finish, so a timer backup is not lost to them.
+	unlock, err := s.tryLockServer(inst.ID)
+	for deadline := time.Now().Add(backupLockWait); errors.Is(err, errServerBusy) && time.Now().Before(deadline) && ctx.Err() == nil; {
+		time.Sleep(250 * time.Millisecond)
+		unlock, err = s.tryLockServer(inst.ID)
+	}
+	if err != nil {
+		return "", fmt.Errorf("backup not started: %w", err)
+	}
+	defer unlock()
 	if st := s.statusCtx(ctx, *inst); !stopped(st.State) {
 		return "", errors.New("server must be confirmed stopped before a consistent backup (state: " + st.State + ")")
 	}

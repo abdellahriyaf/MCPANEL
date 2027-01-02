@@ -514,13 +514,14 @@ func (s *Server) cloudUpload() error {
 		}
 		result = cloudUploadResult(repoErr, failed, sent, skipped)
 		setProgress("", 0, 0)
-		cloudMu.Lock()
-		cloudState.Running, cloudState.Result, cloudState.At = false, result, time.Now().UTC().Format(time.RFC3339)
-		cloudMu.Unlock()
 		s.Audit.Log("system", "cloud.upload", "", result, strings.Join(names, ", "))
 		if result == "ok" {
 			_ = os.WriteFile(filepath.Join(s.Cfg.DataDir, "cloud.last"), nil, 0o600)
 		}
+		// Last, so "not running" means the upload is completely finished.
+		cloudMu.Lock()
+		cloudState.Running, cloudState.Result, cloudState.At = false, result, time.Now().UTC().Format(time.RFC3339)
+		cloudMu.Unlock()
 	}()
 	return nil
 }
@@ -673,7 +674,11 @@ func (s *Server) cloudRestore(w http.ResponseWriter, r *http.Request, c ctx) {
 		// The download ran unlocked. From here the server folder is touched, so
 		// wait for other operations and check the server again.
 		setProgress("Waiting for other operations", 0, 0)
-		unlock := s.lockServer(inst.ID)
+		unlock, err := s.lockServer(inst.ID)
+		if err != nil {
+			finish("the server could not be locked; nothing was restored", "")
+			return
+		}
 		defer unlock()
 		if !slices.ContainsFunc(s.instances(), func(x config.Instance) bool {
 			return x.ID == inst.ID && x.Dir == inst.Dir && x.Unit == inst.Unit

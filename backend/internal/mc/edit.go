@@ -65,16 +65,15 @@ func setSlotLine(how OldCommand, player, slot, id string, count int) string {
 	return setCommand(how, player, slot, id, count)
 }
 
-// readLiveSlot asks the running server for one slot. plain is false when the item
-// carries extra data (a name, enchantments or damage), which replaceitem cannot copy.
-func readLiveSlot(ask func(string) (string, error), player string, l Loc) (id string, count int, plain bool, err error) {
+// rawSlot is the server's whole reply about one slot.
+func rawSlot(ask func(string) (string, error), player string, l Loc) (string, error) {
 	where := "Inventory"
 	if l.Ender {
 		where = "EnderItems"
 	}
 	r, err := ask(fmt.Sprintf("data get entity %s %s[{Slot:%db}]", player, where, l.Path[0]))
 	if err != nil {
-		return "", 0, false, err
+		return "", err
 	}
 	// 1.21.5+ keeps armour and the off hand outside the Inventory list.
 	if strings.HasPrefix(r, "Found no elements") && !l.Ender {
@@ -82,10 +81,18 @@ func readLiveSlot(ask func(string) (string, error), player string, l Loc) (id st
 			if e.slot != l.Path[0] {
 				continue
 			}
-			if r, err = ask(fmt.Sprintf("data get entity %s equipment.%s", player, e.key)); err != nil {
-				return "", 0, false, err
-			}
+			return ask(fmt.Sprintf("data get entity %s equipment.%s", player, e.key))
 		}
+	}
+	return r, nil
+}
+
+// readLiveSlot asks the running server for one slot. plain is false when the item
+// carries extra data (a name, enchantments or damage), which replaceitem cannot copy.
+func readLiveSlot(ask func(string) (string, error), player string, l Loc) (id string, count int, plain bool, err error) {
+	r, err := rawSlot(ask, player, l)
+	if err != nil {
+		return "", 0, false, err
 	}
 	if strings.HasPrefix(r, "Found no elements") {
 		return "", 0, false, nil
@@ -254,9 +261,31 @@ func MoveSlot(dir, uuid string, from, to Loc, how OldCommand) error {
 		return errors.New("disconnect from the game to swap two items")
 	}
 	if how == ItemReplace {
+		before, err := rawSlot(ask, player, from)
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(before, "Found no elements") {
+			return errors.New("that item is no longer there; refresh")
+		}
 		r, err := ask(fmt.Sprintf("item replace entity %s %s from entity %s %s", player, b, player, a))
-		if err != nil || !strings.HasPrefix(r, "Replaced") {
+		if err != nil {
+			return errors.New("the server did not answer during the move; check the inventory for an extra copy")
+		}
+		if !strings.HasPrefix(r, "Replaced") {
 			return errors.New("server refused the move: " + r)
+		}
+		// The player may have moved or used the item since it was copied.
+		after, err := rawSlot(ask, player, from)
+		if err != nil {
+			return errors.New("could not check the first slot, so it was kept; check the inventory for an extra copy")
+		}
+		if after != before {
+			wid, n := "", 0
+			if m, k := dataID.FindStringSubmatch(before), dataCount.FindStringSubmatch(before); m != nil && k != nil {
+				wid, n = m[1], atoi(k[1])
+			}
+			return removeCopy(ask, how, player, to, wid, n)
 		}
 		return clearSource(ask, how, player, from, a, b)
 	}
@@ -282,6 +311,19 @@ func MoveSlot(dir, uuid string, from, to Loc, how OldCommand) error {
 	}
 	if err := placeOld(ask, player, to, id, count); err != nil {
 		return err
+	}
+	var srcID string
+	var srcCount int
+	if how == ReplaceItem {
+		srcID, srcCount, err = readOldSlot(ask, player, from)
+	} else {
+		srcID, srcCount, _, err = readLiveSlot(ask, player, from)
+	}
+	if err != nil {
+		return errors.New("could not check the first slot, so it was kept; check the inventory for an extra copy")
+	}
+	if srcID != id || srcCount != count {
+		return removeCopy(ask, how, player, to, id, count)
 	}
 	return clearSource(ask, how, player, from, a, b)
 }
@@ -405,6 +447,20 @@ func SpreadLive(dir, uuid string, from Loc, to []Loc, each int, how OldCommand) 
 			return err
 		}
 	}
+	// The player may have moved or used the first stack while the others were filled.
+	now, k, err := read(from)
+	if err != nil {
+		return errors.New("items were placed but the first stack could not be checked, so it was not reduced; check for extra items")
+	}
+	if now != id || k != have {
+		for _, t := range targets {
+			// only a slot that still holds exactly what was put there is changed back
+			if got, n, err := read(t.loc); err != nil || got != id || n != t.total || put(t, t.had) != nil {
+				return errors.New("the player changed that stack during the split; check the inventory for extra items")
+			}
+		}
+		return errors.New("the player changed that stack during the split; nothing was split")
+	}
 	if left := have - each*len(targets); how == ReplaceItem && len(setSlotLine(how, player, a, id, left)) > maxCommand {
 		return errors.New("items were placed but the first stack was not reduced: too much item data")
 	} else if err := set(a, left); err != nil {
@@ -414,6 +470,29 @@ func SpreadLive(dir, uuid string, from Loc, to []Loc, each int, how OldCommand) 
 		return fmt.Errorf("items were placed but the first stack was not reduced: %w", err)
 	}
 	return nil
+}
+
+func atoi(s string) int { n, _ := strconv.Atoi(s); return n }
+
+// removeCopy takes back a copy after the first slot changed under a move. The
+// slot is emptied only if it still holds what was copied, so that an item the
+// player put there is never destroyed.
+func removeCopy(ask func(string) (string, error), how OldCommand, player string, to Loc, id string, count int) error {
+	var got string
+	var n int
+	var err error
+	if how == ReplaceItem {
+		got, n, err = readOldSlot(ask, player, to)
+	} else {
+		got, n, _, err = readLiveSlot(ask, player, to)
+	}
+	if err == nil && got == id && n == count {
+		r, err := ask(setSlotLine(how, player, slotName(to.Path[0], to.Ender), "", 0))
+		if err == nil && strings.HasPrefix(r, "Replaced") {
+			return errors.New("the player changed that slot during the move; nothing was moved")
+		}
+	}
+	return errors.New("the player changed that slot during the move; check the inventory for an extra copy")
 }
 
 // clearSource empties the slot an item was copied from. If that fails, the copy

@@ -1,8 +1,13 @@
 package api
 
 import (
+	"errors"
+	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"sync"
+	"syscall"
 )
 
 // opLocks holds one operation lock per server id, so work on one server does
@@ -71,16 +76,77 @@ func (l *opLocks) TryLock(key string) func() {
 	}
 }
 
-// lockServer waits for other operations on this server to finish.
-func (s *Server) lockServer(id string) func() { return s.opMu.Lock(id) }
+// errServerBusy is the reason shown when a server is already in use.
+var errServerBusy = errors.New("another operation on this server is running (for example a backup); try again when it has finished")
 
-// busy tries to claim the server for one operation. When it is already busy it
-// writes 409 and returns nil, so callers only need to return. Otherwise the
-// returned function releases the server and must be called.
-func (s *Server) busy(w http.ResponseWriter, id string) func() {
+// serverFileLock takes the lock that other mcpanel processes also follow, such
+// as "mcpanel backup". The system drops it if a process dies. Starting the
+// service outside the panel (systemctl, boot, crash restart) is not covered.
+func (s *Server) serverFileLock(id string, wait bool) (func(), error) {
+	if s.Cfg.DataDir == "" {
+		return func() {}, nil // no data folder, so no other process to share with
+	}
+	f, err := os.OpenFile(filepath.Join(s.Cfg.DataDir, "server-"+id+".lock"), os.O_RDONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	how := syscall.LOCK_EX
+	if !wait {
+		how |= syscall.LOCK_NB
+	}
+	for {
+		err = syscall.Flock(int(f.Fd()), how)
+		if err == nil {
+			return func() { f.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EINTR) {
+			f.Close()
+			if errors.Is(err, syscall.EWOULDBLOCK) {
+				return nil, errServerBusy
+			}
+			return nil, err
+		}
+	}
+}
+
+// lockServer waits for other operations on this server to finish, here and in
+// other mcpanel processes. On an error nothing is locked and the caller must stop.
+func (s *Server) lockServer(id string) (func(), error) {
+	unlock := s.opMu.Lock(id)
+	release, err := s.serverFileLock(id, true)
+	if err != nil {
+		unlock()
+		log.Printf("lock server %s: %v", id, err)
+		return nil, err
+	}
+	return func() { release(); unlock() }, nil
+}
+
+// tryLockServer is lockServer without waiting.
+func (s *Server) tryLockServer(id string) (func(), error) {
 	unlock := s.opMu.TryLock(id)
 	if unlock == nil {
-		writeErr(w, 409, "another operation on this server is running; try again shortly")
+		return nil, errServerBusy
+	}
+	release, err := s.serverFileLock(id, false)
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return func() { release(); unlock() }, nil
+}
+
+// busy tries to claim the server for one operation. When it cannot, it writes
+// the reason and returns nil, so callers only need to return. Otherwise the
+// returned function releases the server and must be called.
+func (s *Server) busy(w http.ResponseWriter, id string) func() {
+	unlock, err := s.tryLockServer(id)
+	switch {
+	case errors.Is(err, errServerBusy):
+		writeErr(w, 409, errServerBusy.Error())
+	case err != nil:
+		log.Printf("lock server %s: %v", id, err)
+		writeErr(w, 500, "could not lock this server; check that the panel can write to its data folder")
 	}
 	return unlock
 }

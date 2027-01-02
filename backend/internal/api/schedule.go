@@ -382,8 +382,10 @@ func (s *Server) recoverJobs(c context.Context, now time.Time) []dueJob {
 				result, detail = "skipped", "missed while the panel was off"
 			}
 			if j.State == "stopped" && err == nil && age <= restartWithin {
-				unlock := s.lockServer(i.ID)
-				if st, err := s.Ctl.Status(c, i.Unit); err == nil && st.State != "active" {
+				unlock, lerr := s.lockServer(i.ID)
+				if lerr != nil {
+					unlock, detail = func() {}, "backup interrupted; the server could not be locked, so it was not started"
+				} else if st, err := s.Ctl.Status(c, i.Unit); err == nil && st.State != "active" {
 					detail = "backup interrupted; server started again"
 					if err := s.Ctl.Do(c, i.Unit, "start"); err != nil {
 						detail = "backup interrupted and the server did not start again"
@@ -427,7 +429,12 @@ func (s *Server) runJob(c context.Context, i config.Instance, job Job) (restarte
 		}
 	}
 	if job.Action == "command" {
-		unlock := s.lockServer(i.ID)
+		unlock, err := s.lockServer(i.ID)
+		if err != nil {
+			s.Audit.Log("scheduler", "schedule.command", i.ID, "failed", "the server could not be locked")
+			finish()
+			return
+		}
 		defer unlock()
 		if s.mark(i.ID, job, "running") {
 			s.runCommand(c, i, job.Command)
@@ -461,7 +468,12 @@ func (s *Server) runJob(c context.Context, i config.Instance, job Job) (restarte
 		}
 		warned = time.Now()
 	}
-	unlock := s.lockServer(i.ID)
+	unlock, err := s.lockServer(i.ID)
+	if err != nil {
+		s.Audit.Log("scheduler", "schedule."+action, i.ID, "failed", "the server could not be locked")
+		finish()
+		return
+	}
 	defer unlock()
 	// If another operation made us wait, or the server started meanwhile, warn again.
 	if active() && (warned.IsZero() || time.Since(warned) > warnDelay+15*time.Second) && !s.warn(c, i, action) {

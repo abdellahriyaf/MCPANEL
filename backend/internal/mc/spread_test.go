@@ -170,7 +170,8 @@ func TestMoveSlotLive(t *testing.T) {
 		"item replace entity Alex hotbar.1 from entity Alex hotbar.0",
 		"item replace entity Alex hotbar.0 with minecraft:air",
 	}
-	if !slices.Equal(*sent, append([]string{"list uuids", "data get entity Alex Inventory[{Slot:1b}]"}, want...)) {
+	if !slices.Equal(*sent, append([]string{"list uuids", "data get entity Alex Inventory[{Slot:1b}]", "data get entity Alex Inventory[{Slot:0b}]",
+		want[0], "data get entity Alex Inventory[{Slot:0b}]"}, want[1])) {
 		t.Fatal(*sent)
 	}
 	// 1.13 to 1.16: read the source, place a plain copy, then empty the source.
@@ -220,6 +221,8 @@ func TestCollectLiveOld(t *testing.T) {
 			return `Alex has the following entity data: [{Slot: 0b, id: "minecraft:dirt", Count: 10b}, {Slot: 1b, id: "minecraft:dirt", Count: 64b}, {Slot: 2b, id: "minecraft:dirt", Count: 30b}]`
 		case strings.HasSuffix(cmd, " EnderItems"):
 			return "Alex has the following entity data: []"
+		case strings.HasPrefix(cmd, "replaceitem entity Alex hotbar.0 minecraft:dirt "):
+			all["0"] = slot("0", cmd[strings.LastIndex(cmd, " ")+1:])
 		case strings.HasPrefix(cmd, "data get"):
 			for k, v := range all {
 				if strings.HasSuffix(cmd, "Inventory[{Slot:"+k+"b}]") {

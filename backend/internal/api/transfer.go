@@ -192,7 +192,11 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, c ctx) {
 	}
 	// The transfer ran unlocked so it cannot stall other actions. Lock now and
 	// check again that nothing started the server in the meantime.
-	unlock := s.lockServer(i.ID)
+	unlock, err := s.lockServer(i.ID)
+	if err != nil {
+		writeErr(w, 500, "could not lock this server; check that the panel can write to its data folder")
+		return
+	}
 	defer unlock()
 	if !stopped(s.statusOf(r, *i).State) {
 		writeErr(w, 409, "the server was started during the upload; stop it and upload again")

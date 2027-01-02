@@ -68,6 +68,17 @@ func (s *Server) mapExport(w http.ResponseWriter, r *http.Request, c ctx) {
 		writeErr(w, 400, fmt.Sprintf("too many chunks at once (at most %d)", maxExportChunks))
 		return
 	}
+	// The world must not change while it is read, so hold the server until the
+	// download is finished.
+	unlock := s.busy(w, i.ID)
+	if unlock == nil {
+		return
+	}
+	defer unlock()
+	if st := s.statusOf(r, *i); !stopped(st.State) {
+		writeErr(w, 409, "stop the server before exporting chunks")
+		return
+	}
 	type key struct{ x, z int }
 	type spot struct{ x, z int }
 	seen := map[key]bool{}

@@ -21,6 +21,8 @@ func TestCollectLive(t *testing.T) {
 			return "Alex has the following entity data: [" + all["0"] + ", " + all["1"] + ", " + all["2"] + ", " + all["3"] + "]"
 		case strings.HasSuffix(cmd, " EnderItems"):
 			return "Alex has the following entity data: []"
+		case strings.HasPrefix(cmd, "item replace entity Alex hotbar.0 with minecraft:dirt "):
+			all["0"] = slot("0", cmd[strings.LastIndex(cmd, " ")+1:], "")
 		case strings.HasPrefix(cmd, "data get"):
 			for k, v := range all {
 				if strings.HasSuffix(cmd, "Inventory[{Slot:"+k+"b}]") {
